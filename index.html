@@ -512,7 +512,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-11-30 14:40';
+var BUILD = '2026-11-30 14:52';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -7336,6 +7336,10 @@ if(location.search.indexOf('test') < 0){
   document.addEventListener('visibilitychange', function(){
     if(document.visibilityState !== 'visible') return;
     loadRecs(); checkPack();
+    /* 挂后台的时候可能已经过了换菜时刻（工作日 10 点 / 周末 13 点）。
+       不重算的话，页面还停在昨晚那句「明天是周X」和昨晚那道菜上，
+       早上看着就像「今天的还没做就被换成明天的了」 */
+    if(state.today.date !== mealDate() && !ui.sheet){ ensurePick(); render(); }
   });
 }
 
