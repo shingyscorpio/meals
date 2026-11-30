@@ -512,11 +512,14 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-11-28 22:55';
+var BUILD = '2026-11-30 14:40';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
-function dstr(off){
-  var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() + (off||0));
+/* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
+   平时一律不传，走 new Date() */
+function dstr(off, base){
+  var d = base ? new Date(base) : new Date();
+  d.setHours(0,0,0,0); d.setDate(d.getDate() + (off||0));
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
 function todayStr(){ return dstr(0); }
@@ -528,11 +531,17 @@ function isWeekendDate(ds){
   var w = new Date(String(ds) + 'T00:00:00').getDay();
   return w === 0 || w === 6;
 }
-/* 推荐的到底是哪一顿早饭：上午 10 点前算「今天这顿」，10 点之后算明天早上。
-   10 点是「今天已经来不及改了」的分界——过了这时候再选，选的是明早吃什么。
+/* 推荐的到底是哪一顿早饭：换菜时刻之前算「这一顿」，过了才算下一顿。
+   换菜时刻 = 工作日早上 10 点、周末下午 1 点（周末起得晚，10 点还没吃上）。
+   这也是「今天这顿」被重置的时刻——过了零点不换菜，早上起来还能照着昨晚
+   选好的那道做。原来按自然日（零点）重置，睡一觉起来菜就被换掉了。
    不这么分的话，周五晚上排周六的菜会被当成工作日，周末菜永远排不上 */
-function mealDateFrom(hour){
-  return Number(hour) >= 10 ? dstr(1) : dstr(0);
+function switchHour(dow, base){
+  var w = (dow == null) ? ((base ? new Date(base) : new Date()).getDay()) : Number(dow);
+  return (w === 0 || w === 6) ? 13 : 10;
+}
+function mealDateFrom(hour, dow, base){
+  return Number(hour) >= switchHour(dow, base) ? dstr(1, base) : dstr(0, base);
 }
 function mealDate(){ return mealDateFrom(new Date().getHours()); }
 function weekendMode(){ return isWeekendDate(mealDate()); }
@@ -620,7 +629,8 @@ function storeBytes(){
 }
 
 function resetToday(){
-  state.today = { date: todayStr(), skipped:[], locks:{}, pick:null, eaten:null, consumed:null };
+  /* 锚点是「这一顿」不是自然日：零点不重置，到换菜时刻（工作日 10 点 / 周末 13 点）才换 */
+  state.today = { date: mealDate(), skipped:[], locks:{}, pick:null, eaten:null, consumed:null };
 }
 
 /* ============================================================
@@ -2531,7 +2541,8 @@ var ui = { tab:'today', libCat:'all', sheet:false, sheetType:'settings', editId:
 })();
 
 function ensurePick(){
-  if(state.today.date !== todayStr()) resetToday();
+  /* 只在「换菜时刻」过了才重置。用 todayStr() 的话零点就换，早上起来菜就变了 */
+  if(state.today.date !== mealDate()) resetToday();
   if(!state.today.pick){
     var r = recommend();
     state.today.pick = r ? {combo:r.combo, ev:r.ev} : null;
@@ -5506,9 +5517,23 @@ if(location.search.indexOf('test') >= 0){
     return out;
   })());
 
-  chk('10 点分界：9 点算今天，10 点起算明天', (function(){
-    return mealDateFrom(0) === todayStr() && mealDateFrom(9) === todayStr() &&
-           mealDateFrom(10) === dstr(1) && mealDateFrom(23) === dstr(1);
+  chk('换菜时刻：工作日 10 点、周末 13 点', (function(){
+    /* 周三（3）按 10 点切，周六（6）/周日（0）按 13 点切 */
+    return switchHour(3) === 10 && switchHour(6) === 13 && switchHour(0) === 13 &&
+           mealDateFrom(0, 3) === todayStr() && mealDateFrom(9, 3) === todayStr() &&
+           mealDateFrom(10, 3) === dstr(1) && mealDateFrom(23, 3) === dstr(1) &&
+           mealDateFrom(10, 6) === todayStr() && mealDateFrom(12, 6) === todayStr() &&
+           mealDateFrom(13, 6) === dstr(1) && mealDateFrom(23, 6) === dstr(1) &&
+           mealDateFrom(12, 0) === todayStr() && mealDateFrom(13, 0) === dstr(1);
+  })());
+
+  chk('零点不换菜：昨晚 23 点和今早 3 点归到同一顿', (function(){
+    /* 昨晚 23 点已过切点 → 指向「明天」= 今天；今早 3 点没到切点 → 也是今天。
+       两者相等，state.today.date 才不会在零点被重置 */
+    var t = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
+    return mealDateFrom(23, null, y) === dstr(0, t) &&
+           mealDateFrom(3, null, t) === dstr(0, t) &&
+           mealDateFrom(6, null, t) === dstr(0, t);
   })());
 
   chk('今日页说清按哪天判、能不能排周末菜', (function(){
