@@ -513,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 09:12';
+var BUILD = '2026-12-01 09:26';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -2546,7 +2546,7 @@ var ui = { tab:'today', libCat:'all', sheet:false, sheetType:'settings', editId:
            nmName:'', nmAuthor:'', nmSrc:'', impInfo:'', pendFrom:'', openM:{},
            bkText:'', bkMsg:null, rsTxt:'', rsInfo:null, rsParsed:null, clash:null,
            cusName:'', cusDays:null, cusDaysTouched:false, forceNew:false, addMode:false, paName:'',
-           packVer:null, packUpd:null, packBusy:0, packSkipped:[],
+           packVer:null, packUpd:null, packBusy:0, packSkipped:[], packFo:null,
            gEdit:false, catEdit:null, catName:'', catNew:'', catFrom:null,
            catOpen:null, gMove:null, recsAll:false, recsOpen:false, recInfo:'', recFull:'' };
 (function(){
@@ -3646,6 +3646,7 @@ function renderSheet(){
   else if(ui.sheetType === 'pending') h = sheetPending();
   else if(ui.sheetType === 'backup') h = sheetBackup();
   else if(ui.sheetType === 'restore') h = sheetRestore();
+  else if(ui.sheetType === 'packFo') h = sheetPackFo();
   else if(ui.sheetType === 'clash') h = sheetClash();
   else h = sheetSettings();
   box.innerHTML = h;
@@ -3765,7 +3766,8 @@ function packKey(it){
 
 /* forceKeys：真要覆盖哪几道，就按 key 点哪几道。原来是「一次全盖」，
    你改过的菜可能有好几道，为了一道西葫芦把别的改动一起冲掉，太粗暴 */
-function mergePack(list, forceKeys){
+function mergePack(list, forceKeys, opts){
+  var skipFo = !!(opts && opts.skipFo);
   var haveKey = {}, haveName = {}, used = {}, byKey = {}, byName = {};
   state.recipes.forEach(function(r){
     if(!r) return;
@@ -3794,6 +3796,8 @@ function mergePack(list, forceKeys){
          所以把线上那个 1 留着也不会反复糟蹋你的改动 */
       var foTok = Number(src.fo) || 0;
       var wantFo = foTok > 0 && Number(state.foDone[kSrc] || 0) !== foTok;
+      /* 看了清单点了「这次先不覆盖」：令牌照样消费掉，免得每次开 app 都拿同一件事问你 */
+      if(wantFo && skipFo){ state.foDone[kSrc] = foTok; wantFo = false; }
       if(loc && (want || wantFo || (verOf(src) > verOf(loc) && !loc.my))){
         UPDF.forEach(function(f){
           if(src[f] !== undefined) loc[f] = JSON.parse(JSON.stringify(src[f]));
@@ -3846,6 +3850,31 @@ function getJSON(url, ok, err){
   }catch(e){ err(e); }
 }
 
+/* 包里带着「要覆盖」的指令、而且这台机器还没消费过、本地确实有这道菜——
+   这三种同时成立才算一条「待你过目的覆盖」。本地没有的是新增，不算覆盖，
+   不该出现在这份清单里白吓人 */
+function foPending(list, forceKeys){
+  var out = [], idx = {};
+  state.recipes.forEach(function(r){
+    if(!r) return;
+    idx[packKey(r)] = r;
+    if(r.n) idx['#n:' + r.n] = r;
+  });
+  (list || []).forEach(function(src){
+    if(!src || !src.n) return;
+    var foTok = Number(src.fo) || 0;
+    if(foTok <= 0) return;
+    var k = packKey(src);
+    if(Number(state.foDone[k] || 0) === foTok) return;
+    var loc = idx[k] || idx['#n:' + src.n];
+    if(!loc) return;
+    /* 设置页上刚点过「换成包里这版」的那道，本来就是你手动要盖的，不用再问一次 */
+    if(forceKeys && (forceKeys[k] || forceKeys[packKey(loc)])) return;
+    out.push({ k:k, n:src.n, id:loc.id, mine:!!loc.my, author:src.author || loc.author || '' });
+  });
+  return out;
+}
+
 /* 在应用内部装包。不依赖外部页面写存储——桌面图标和浏览器可能是两套，
    谁打开的就在谁那儿装 */
 function loadPack(url, label, quiet, forceKeys){
@@ -3860,57 +3889,18 @@ function loadPack(url, label, quiet, forceKeys){
       ui.setMsg = '这个包里没有菜谱，什么都没改。';
       renderSheet(); return;
     }
-    var r = mergePack(list, forceKeys);
-    /* 装完就把这一版的指纹记下来：以后开 app 拿它跟仓库比，一样就不再提示。
-       提示条点进来的（quiet）也走这里，所以两条入口不会各记各的 */
-    state.packSig = packSigOf(list);
-    state.packSigSkip = '';
-    ui.packUpd = null;
-    /* 记下被「我的」挡住的菜，设置页据此给一个覆盖按钮 */
-    ui.packSkipped = r.skipMy || [];
-    save();
-    var bits = [], plainBits = [];
-    if(r.added){ bits.push('新增 <b>' + r.added + '</b> 道（' + r.names.join('、') + '）');
-                 plainBits.push('新增 ' + r.added + ' 道（' + r.names.join('、') + '）'); }
-    if(r.upd){ bits.push('更新 <b>' + r.upd + '</b> 道做法（' + r.updNames.join('、') + '）');
-               plainBits.push('更新 ' + r.upd + ' 道做法（' + r.updNames.join('、') + '）'); }
-    var skipNames = (r.skipMy || []).map(function(x){ return x.n; });
-    var skipBit = skipNames.length
-      ? skipNames.length + ' 道你改过、没覆盖（' + skipNames.join('、') + '）' : '';
-    /* 被覆盖令盖掉的那几道要单独说一句：用户以为自己改的版本还在，其实被换了 */
-    var foNames = r.forced || [];
-    if(!r.added && !r.upd){
-      if(quiet){
-        ui.packBusy = 0;
-        /* 这种情况最常见也最容易被误会成「你们没改」：包里确实是新的一版，
-           只是本机这条被你编辑过，规则不许覆盖。要说清楚，别再说「已经是最新的」 */
-        toast(skipBit || ('已经是最新的：' + r.dup + ' 道都有了，一共 ' + r.total + ' 道'));
-        if(ui.tab === 'lib') renderKeep(); else render();
-        return;
-      }
-      ui.setMsg = skipBit
-        ? '包里这 ' + skipNames.length + ' 道和你本地的不是同一版，但你改动过，按规矩没覆盖：' +
-          skipNames.join('、') + '。想换成包里这版，在下面点那一道。'
-        : '没有新的：包里 ' + r.dup + ' 道你都已经有了。现在一共 ' + r.total + ' 道。';
-      renderSheet(); return;
-    }
-    if(quiet){
+    /* 包里点名要覆盖的，先摊开给你看，你点头才动手。
+       覆盖会盖掉你在手机上改过的东西，这种事不许悄悄发生 */
+    var pend = foPending(list, forceKeys);
+    if(pend.length){
+      ui.packFo = { list:list, label:label, quiet:!!quiet, forceKeys:forceKeys, items:pend };
       ui.packBusy = 0;
-      toast('装好了：' + plainBits.join('，') +
-            (r.dup ? '，跳过 ' + r.dup + ' 道' : '') +
-            (skipBit ? '，另有 ' + skipBit : '') +
-            (foNames.length ? '，按你要求的覆盖：' + foNames.join('、') : '') +
-            '，一共 ' + r.total + ' 道');
-      /* 分类计数、列表都要跟着变；停在菜谱页就就地刷新，别把人弹回顶部 */
-      if(ui.tab === 'lib') renderKeep(); else render();
+      ui.sheet = true;
+      ui.sheetType = 'packFo';
+      renderSheet();
       return;
     }
-    ui.setMsg = '装好了：' + bits.join('，') +
-                (r.dup ? '，跳过 ' + r.dup + ' 道本来就有的' : '') +
-                (skipBit ? '；另有 ' + skipBit : '') +
-                (foNames.length ? '；按你要求的覆盖：' + foNames.join('、') + '（这几道你本地改过的版本已经被官方版替掉）' : '') +
-                '。现在一共 ' + r.total + ' 道。';
-    renderSheet();
+    doPack(list, label, quiet, forceKeys, null);
   }, function(e){
     if(quiet){
       ui.packBusy = 0;
@@ -3920,6 +3910,62 @@ function loadPack(url, label, quiet, forceKeys){
     ui.setMsg = '取不到菜谱包（' + (e && e.message ? e.message : '未知原因') + '）。检查网络后再点一次。';
     renderSheet();
   });
+}
+
+/* 真的并进库，并把结果说出来。确认清单点完就走到这里 */
+function doPack(list, label, quiet, forceKeys, opts){
+  ui.packFo = null;
+  var r = mergePack(list, forceKeys, opts);
+  /* 装完就把这一版的指纹记下来：以后开 app 拿它跟仓库比，一样就不再提示。
+     提示条点进来的（quiet）也走这里，所以两条入口不会各记各的 */
+  state.packSig = packSigOf(list);
+  state.packSigSkip = '';
+  ui.packUpd = null;
+  /* 记下被「我的」挡住的菜，设置页据此给一个覆盖按钮 */
+  ui.packSkipped = r.skipMy || [];
+  save();
+  var bits = [], plainBits = [];
+  if(r.added){ bits.push('新增 <b>' + r.added + '</b> 道（' + r.names.join('、') + '）');
+               plainBits.push('新增 ' + r.added + ' 道（' + r.names.join('、') + '）'); }
+  if(r.upd){ bits.push('更新 <b>' + r.upd + '</b> 道做法（' + r.updNames.join('、') + '）');
+             plainBits.push('更新 ' + r.upd + ' 道做法（' + r.updNames.join('、') + '）'); }
+  var skipNames = (r.skipMy || []).map(function(x){ return x.n; });
+  var skipBit = skipNames.length
+    ? skipNames.length + ' 道你改过、没覆盖（' + skipNames.join('、') + '）' : '';
+  /* 被覆盖令盖掉的那几道要单独说一句：用户以为自己改的版本还在，其实被换了 */
+  var foNames = r.forced || [];
+  if(!r.added && !r.upd){
+    if(quiet){
+      ui.packBusy = 0;
+      /* 这种情况最常见也最容易被误会成「你们没改」：包里确实是新的一版，
+         只是本机这条被你编辑过，规则不许覆盖。要说清楚，别再说「已经是最新的」 */
+      toast(skipBit || ('已经是最新的：' + r.dup + ' 道都有了，一共 ' + r.total + ' 道'));
+      if(ui.tab === 'lib') renderKeep(); else render();
+      return;
+    }
+    ui.setMsg = skipBit
+      ? '包里这 ' + skipNames.length + ' 道和你本地的不是同一版，但你改动过，按规矩没覆盖：' +
+        skipNames.join('、') + '。想换成包里这版，在下面点那一道。'
+      : '没有新的：包里 ' + r.dup + ' 道你都已经有了。现在一共 ' + r.total + ' 道。';
+    renderSheet(); return;
+  }
+  if(quiet){
+    ui.packBusy = 0;
+    toast('装好了：' + plainBits.join('，') +
+          (r.dup ? '，跳过 ' + r.dup + ' 道' : '') +
+          (skipBit ? '，另有 ' + skipBit : '') +
+          (foNames.length ? '，按你要求的覆盖：' + foNames.join('、') : '') +
+          '，一共 ' + r.total + ' 道');
+    /* 分类计数、列表都要跟着变；停在菜谱页就就地刷新，别把人弹回顶部 */
+    if(ui.tab === 'lib') renderKeep(); else render();
+    return;
+  }
+  ui.setMsg = '装好了：' + bits.join('，') +
+              (r.dup ? '，跳过 ' + r.dup + ' 道本来就有的' : '') +
+              (skipBit ? '；另有 ' + skipBit : '') +
+              (foNames.length ? '；按你要求的覆盖：' + foNames.join('、') + '（这几道你本地改过的版本已经被官方版替掉）' : '') +
+              '。现在一共 ' + r.total + ' 道。';
+  renderSheet();
 }
 
 /* ============================================================
@@ -4010,6 +4056,26 @@ function sheetRestore(){
   h += '<div class="actions" style="margin-top:10px">' +
        '<button class="btn btn-ghost" data-act="rsCheck" style="font-size:14px">检查一下</button>' +
        '<button class="btn btn-ghost" data-act="closesheet" style="font-size:14px">取消</button></div>';
+  return h;
+}
+
+function sheetPackFo(){
+  var f = ui.packFo || { label:'菜谱包', items:[] };
+  var h = '<h3>这几道要覆盖你改过的版本</h3>';
+  h += '<div class="hint" style="margin-bottom:10px">' + esc(f.label) + '里点名要盖掉下面 ' + f.items.length +
+       ' 道。<b>确认之后，你在这台机器上改过的内容会被官方版替掉</b>，其余菜一道都不动。</div>';
+  h += '<ul class="prep">';
+  f.items.forEach(function(x){
+    h += '<li><span class="pt"><b>' + esc(x.n) + '</b>' +
+         (x.author ? '<span class="byline">@' + esc(x.author) + '</span>' : '') +
+         '<span class="ph">' + (x.mine ? '你在这台机器上改过这版' : '本地这版和包里不是同一版') + '</span></span></li>';
+  });
+  h += '</ul>';
+  h += '<div class="actions" style="margin-top:14px">' +
+       '<button class="btn btn-primary" data-act="packFoGo" style="font-size:14px">确认，覆盖这 ' + f.items.length + ' 道</button></div>';
+  h += '<div class="actions" style="margin-top:8px">' +
+       '<button class="btn btn-ghost" data-act="packFoSkip" style="font-size:14px">先不覆盖，其余照常装</button>' +
+       '<button class="btn btn-ghost" data-act="closesheet" style="font-size:14px">取消，这次不装</button></div>';
   return h;
 }
 
@@ -4805,6 +4871,16 @@ document.addEventListener('click', function(e){
     var fkMap = {}; fkMap[fk] = 1;
     loadPack('./seed-recipes.json', '菜谱包', false, fkMap);
   }
+  /* 覆盖清单：点头才盖，摇头就只装其余部分 */
+  else if(act === 'packFoGo' || act === 'packFoSkip'){
+    var pf = ui.packFo;
+    if(!pf){ toast('这份清单已经过期了，重新点一次装包'); return; }
+    ui.packFo = null;
+    /* 提示条那边本来就没开设置页，装完让 toast 收尾；设置页那边留着，好显示结果 */
+    ui.sheet = !pf.quiet;
+    ui.sheetType = 'settings';
+    doPack(pf.list, pf.label, pf.quiet, pf.forceKeys, act === 'packFoSkip' ? { skipFo:1 } : null);
+  }
   /* 提示条：点条子装包，点 ✕ 表示这一版先不装（换下一版会重新出现） */
   else if(act === 'packUpd'){ installPackQuiet(); }
   else if(act === 'packUpdX'){
@@ -4818,7 +4894,7 @@ document.addEventListener('click', function(e){
   else if(act === 'rsOpen'){ ui.sheet = true; ui.sheetType = 'restore'; ui.rsTxt = ''; ui.rsInfo = null; ui.rsParsed = null; renderSheet(); }
   else if(act === 'rsCheck'){ checkRestore(); }
   else if(act === 'rsApply'){ applyBackup(); }
-  else if(act === 'closesheet'){ ui.sheet = false; ui.catOpen = null; ui.gMove = null; renderKeep(); }
+  else if(act === 'closesheet'){ ui.sheet = false; ui.catOpen = null; ui.gMove = null; ui.packFo = null; renderKeep(); }
   else if(act === 'win'){ state.settings.window = Number(el.dataset.v); save(); reroll(); }
   else if(act === 'tg'){ var k = el.dataset.k; state.settings[k] = !state.settings[k]; save(); reroll(); }
   else if(act === 'reset'){
@@ -5692,6 +5768,59 @@ if(location.search.indexOf('test') >= 0){
     var ok = r.upd === 0 && loc.m === '我自己改的写法' && r.skipMy.length === 1;
     loc.m = keep; loc.v = keepV; delete loc.my;
     rebuildItems();
+    return ok;
+  })());
+
+  /* 覆盖不能悄悄发生：装包前先摊开清单，点头才盖 */
+  chk('覆盖清单：有覆盖令先列出来，不偷偷盖', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var k = packKey(loc); delete state.foDone[k];
+    var pack = [{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }];
+    var pend = foPending(pack);
+    var ok = pend.length === 1 && pend[0].n === loc.n && pend[0].k === k;
+    delete state.foDone[k];
+    return ok;
+  })());
+
+  chk('覆盖清单：消费过的令牌不再列，省的每次开 app 都问一遍', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var k = packKey(loc);
+    var pack = [{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }];
+    state.foDone[k] = 20261231;
+    var ok = foPending(pack).length === 0;
+    delete state.foDone[k];
+    return ok;
+  })());
+
+  chk('覆盖清单：本地根本没有的菜不算覆盖，不该进清单吓人', (function(){
+    var pack = [{ n:'一道题库里没有的菜', key:'xc:999999999', v:1, m:'x', fo:1 }];
+    return foPending(pack).length === 0;
+  })());
+
+  chk('覆盖清单：选「先不覆盖」就真不盖，且不再反复问', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var keep = loc.m, keepV = loc.v, k = packKey(loc);
+    loc.m = '我自己改的写法'; loc.my = 1; loc.v = 20260101;
+    delete state.foDone[k];
+    var pack = [{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }];
+    var r = mergePack(pack, null, { skipFo:1 });
+    var ok = r.upd === 0 && loc.m === '我自己改的写法' && foPending(pack).length === 0;
+    loc.m = keep; loc.v = keepV; delete loc.my; delete state.foDone[k];
+    rebuildItems();
+    return ok;
+  })());
+
+  chk('覆盖清单：界面上把菜名、作者和两个选择都画出来', (function(){
+    ui.packFo = { label:'菜谱包', items:[{ k:'xc:1', n:'洋葱炒肉', author:'杨吃了没', mine:true }] };
+    var sh = sheetPackFo();
+    var ok = sh.indexOf('洋葱炒肉') >= 0 && sh.indexOf('杨吃了没') >= 0 &&
+             sh.indexOf('你在这台机器上改过这版') >= 0 &&
+             sh.indexOf('data-act="packFoGo"') >= 0 &&
+             sh.indexOf('data-act="packFoSkip"') >= 0;
+    ui.packFo = null;
     return ok;
   })());
 
