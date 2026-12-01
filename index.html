@@ -513,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 22:56';
+var BUILD = '2026-12-01 22:59';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -4874,11 +4874,12 @@ document.addEventListener('click', function(e){
   else if(act === 'invPlus' || act === 'invMinus'){
     var x = invAll(id);
     if(x){ x.qty += (act === 'invPlus' ? 1 : -1); if(x.qty <= 0) state.inventory = state.inventory.filter(function(y){ return y !== x; }); }
-    save(); render(); renderSheet();
+    /* 连点加减是在一长串库存里点的，render 会把人弹回顶上，用 renderKeep 留在原地 */
+    save(); renderKeep();
   }
   else if(act === 'invExp'){
     var y = invAll(id);
-    if(y){ y.exp = dstr(Number(el.dataset.d)); save(); render(); renderSheet(); }
+    if(y){ y.exp = dstr(Number(el.dataset.d)); save(); renderKeep(); }
   }
   else if(act === 'invDrop'){
     state.inventory = state.inventory.filter(function(z){ return z.id !== id; });
