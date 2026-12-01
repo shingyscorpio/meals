@@ -513,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 08:50';
+var BUILD = '2026-12-01 09:05';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -579,6 +579,11 @@ state.notPantry = state.notPantry || [];
    不一样才提示「有更新」。packSigSkip 是你点了 ✕ 的那一版，不再唠叨同一件事 */
 state.packSig = state.packSig || '';
 state.packSigSkip = state.packSigSkip || '';
+/* 强制覆盖的「已消费」账本：key → 已经盖过的那次令牌。
+   菜谱包里某道菜带 fo 标记，表示「这一道请盖掉手机上我改过的版本」。
+   令牌只用一次：装完记在这儿，之后同一令牌不再盖，等价于线上自己归 0。
+   哪天真要再盖一次，我把 fo 换一个新数，这里对不上就又盖一次。 */
+state.foDone = state.foDone || {};
 /* 老数据的自定义食材、旧分类名要搬进新结构（幂等，重复跑没事）。
    但**不能在这里跑**：matchIng → isSeasoning 要读 SEASON_WORDS / ING_ALIAS，
    而那几个词表是 var，此刻还没赋值（undefined.some 直接抛错，整个脚本中途死掉，
@@ -3768,7 +3773,7 @@ function mergePack(list, forceKeys){
   });
   /* 装包前留一份快照。逻辑再稳也架不住意外，留一份总比没有强 */
   try{ localStorage.setItem(KEY + '.prepack', JSON.stringify(state)); }catch(e){}
-  var added = 0, dup = 0, upd = 0, names = [], updNames = [], skipMy = [];
+  var added = 0, dup = 0, upd = 0, names = [], updNames = [], skipMy = [], forced = [];
   /* 包里带的版本号：补全后的做法比库里新，才升级；你手动改过（my）的一律不动 */
   var verOf = function(x){ return Number(x && x.v) || 0; };
   var UPDF = ['n','cat','hand','wall','fire','vessel','staple','needs','taste',
@@ -3782,12 +3787,18 @@ function mergePack(list, forceKeys){
       /* 点过「换成包里这版」的那一道才强制覆盖，其余照旧按版本号走。
          覆盖完顺手把 my 记号去掉，不然下一版更新又会被这道记号挡住 */
       var want = !!(forceKeys && (forceKeys[kSrc] || forceKeys[kLoc]));
-      if(loc && (want || (verOf(src) > verOf(loc) && !loc.my))){
+      /* 包里给这道菜带了覆盖令（fo），且这次令牌还没消费过 → 无条件盖，
+         哪怕你在手机上改过也盖。令牌一消费就记进 foDone，同一令牌不会盖第二次，
+         所以把线上那个 1 留着也不会反复糟蹋你的改动 */
+      var foTok = Number(src.fo) || 0;
+      var wantFo = foTok > 0 && Number(state.foDone[kSrc] || 0) !== foTok;
+      if(loc && (want || wantFo || (verOf(src) > verOf(loc) && !loc.my))){
         UPDF.forEach(function(f){
           if(src[f] !== undefined) loc[f] = JSON.parse(JSON.stringify(src[f]));
         });
         loc.v = src.v;
-        if(want) delete loc.my;
+        if(want || wantFo) delete loc.my;
+        if(wantFo){ state.foDone[kSrc] = foTok; forced.push(src.n); }
         upd++; updNames.push(src.n);
       } else {
         /* 被自己的改动挡住的不算「本来就有」，要单独报出来，否则界面会说「已经是最新的」 */
@@ -3806,11 +3817,16 @@ function mergePack(list, forceKeys){
     used[id] = 1;
     haveKey[packKey(it)] = 1;
     haveName[it.n] = 1;
+    /* 新菜也把这枚令牌记成已消费：不然下次装包本地已经有了这条，
+       旧令牌会把刚装上的内容又盖一遍（顺序上是没坏处，但没必要） */
+    if(Number(it.fo) > 0) state.foDone[packKey(it)] = Number(it.fo);
+    /* fo 是「包里的指令」，不是这道菜的内容，别跟着存进本地库 */
+    delete it.fo;
     state.recipes.push(normItem(it));
     added++; names.push(it.n);
   });
   rebuildItems(); save();
-  return { added:added, dup:dup, upd:upd, total:ITEMS.length, names:names, updNames:updNames, skipMy:skipMy };
+  return { added:added, dup:dup, upd:upd, total:ITEMS.length, names:names, updNames:updNames, skipMy:skipMy, forced:forced };
 }
 
 function getJSON(url, ok, err){
@@ -3859,6 +3875,8 @@ function loadPack(url, label, quiet, forceKeys){
     var skipNames = (r.skipMy || []).map(function(x){ return x.n; });
     var skipBit = skipNames.length
       ? skipNames.length + ' 道你改过、没覆盖（' + skipNames.join('、') + '）' : '';
+    /* 被覆盖令盖掉的那几道要单独说一句：用户以为自己改的版本还在，其实被换了 */
+    var foNames = r.forced || [];
     if(!r.added && !r.upd){
       if(quiet){
         ui.packBusy = 0;
@@ -3878,7 +3896,9 @@ function loadPack(url, label, quiet, forceKeys){
       ui.packBusy = 0;
       toast('装好了：' + plainBits.join('，') +
             (r.dup ? '，跳过 ' + r.dup + ' 道' : '') +
-            (skipBit ? '，另有 ' + skipBit : '') + '，一共 ' + r.total + ' 道');
+            (skipBit ? '，另有 ' + skipBit : '') +
+            (foNames.length ? '，按你要求的覆盖：' + foNames.join('、') : '') +
+            '，一共 ' + r.total + ' 道');
       /* 分类计数、列表都要跟着变；停在菜谱页就就地刷新，别把人弹回顶部 */
       if(ui.tab === 'lib') renderKeep(); else render();
       return;
@@ -3886,6 +3906,7 @@ function loadPack(url, label, quiet, forceKeys){
     ui.setMsg = '装好了：' + bits.join('，') +
                 (r.dup ? '，跳过 ' + r.dup + ' 道本来就有的' : '') +
                 (skipBit ? '；另有 ' + skipBit : '') +
+                (foNames.length ? '；按你要求的覆盖：' + foNames.join('、') + '（这几道你本地改过的版本已经被官方版替掉）' : '') +
                 '。现在一共 ' + r.total + ' 道。';
     renderSheet();
   }, function(e){
@@ -5610,6 +5631,64 @@ if(location.search.indexOf('test') >= 0){
              r.upd === 1 && r.skipMy.length === 1 && r.skipMy[0].n === b.n;
     a.m = keepA; delete a.my; a.v = keepAv;
     b.m = keepB; delete b.my; b.v = keepBv;
+    rebuildItems();
+    return ok;
+  })());
+
+  /* 覆盖令 fo：一般情况我改过的菜一律不覆盖，只有我专门要求的那一道才盖，
+     而且只盖一次——盖完线上那个标记留着也不会反复糟蹋我后来改的东西 */
+  chk('覆盖令：包里标了 fo，我改过的这道也照盖', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var keep = loc.m, keepV = loc.v, k = packKey(loc);
+    loc.m = '我自己改的写法'; loc.my = 1; loc.v = 20260101;
+    delete state.foDone[k];
+    var r = mergePack([{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }]);
+    var ok = r.upd === 1 && loc.m === '包里这版' && !loc.my &&
+             r.forced.length === 1 && r.skipMy.length === 0;
+    loc.m = keep; loc.v = keepV; delete loc.my; delete state.foDone[k];
+    rebuildItems();
+    return ok;
+  })());
+
+  chk('覆盖令：同一个令牌只盖一次，之后我又改的不会被再冲掉', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var keep = loc.m, keepV = loc.v, k = packKey(loc);
+    delete state.foDone[k];
+    var pack = [{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }];
+    mergePack(pack);                       /* 第一次装：按覆盖令盖掉 */
+    loc.m = '盖完我又改了一遍'; loc.my = 1;
+    var r2 = mergePack(pack);              /* 第二次装：令牌已消费，不该动 */
+    var ok = r2.upd === 0 && r2.forced.length === 0 && loc.m === '盖完我又改了一遍';
+    loc.m = keep; loc.v = keepV; delete loc.my; delete state.foDone[k];
+    rebuildItems();
+    return ok;
+  })());
+
+  chk('覆盖令：换成新令牌才再盖一次', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var keep = loc.m, keepV = loc.v, k = packKey(loc);
+    delete state.foDone[k];
+    mergePack([{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', fo:20261231, cat:loc.cat, needs:loc.needs }]);
+    loc.m = '盖完我又改了一遍'; loc.my = 1;
+    var r = mergePack([{ n:loc.n, key:loc.key, v:20270101, m:'包里第二版', fo:20270101, cat:loc.cat, needs:loc.needs }]);
+    var ok = r.upd === 1 && loc.m === '包里第二版' && !loc.my && r.forced.length === 1;
+    loc.m = keep; loc.v = keepV; delete loc.my; delete state.foDone[k];
+    rebuildItems();
+    return ok;
+  })());
+
+  chk('覆盖令：没标 fo 的菜一条都不许被无条件覆盖', (function(){
+    var loc = state.recipes.filter(function(x){ return x.n === '西葫芦炒鸡蛋'; })[0];
+    if(!loc) return false;
+    var keep = loc.m, keepV = loc.v;
+    loc.m = '我自己改的写法'; loc.my = 1; loc.v = 20260101;
+    /* 版本号比本地新，但没 fo、本地又有 my → 必须挡住 */
+    var r = mergePack([{ n:loc.n, key:loc.key, v:20261231, m:'包里这版', cat:loc.cat, needs:loc.needs }]);
+    var ok = r.upd === 0 && loc.m === '我自己改的写法' && r.skipMy.length === 1;
+    loc.m = keep; loc.v = keepV; delete loc.my;
     rebuildItems();
     return ok;
   })());
