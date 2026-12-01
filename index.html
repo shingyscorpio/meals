@@ -64,6 +64,7 @@
   .prep .pm{flex:0 0 34px;font-size:11.5px;color:#B7722B;padding-top:2px}
   .prep .pt{flex:1;min-width:0}
   .prep .ph{display:block;font-size:11px;color:#A9A398;margin-top:1px}
+  .prep .pf{font-style:normal;color:#9A7B4F;margin-right:7px}
   .pline{display:flex;gap:10px;padding:6px 0;font-size:13.5px;border-bottom:1px solid #F4F0E8}
   .pline:last-child{border-bottom:0}
   .pline .pk{flex:0 0 40px;font-size:11.5px;color:#3C6B4F;padding-top:2px}
@@ -512,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-11-30 14:52';
+var BUILD = '2026-12-01 08:50';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -2447,15 +2448,21 @@ function recommend(allowWk){
    派生信息
    ============================================================ */
 function prepList(combo){
-  var out = [], seen = {};
+  var out = [], byKey = {};
   slotsOf(combo).forEach(function(x){
     (x.prep || []).forEach(function(p){
       /* am:1 = 早上现做，不能提前。混进「今晚」清单会让用户白干一遍（上浆过夜会脱浆） */
       if(p.am) return;
-      var k = p.text;
-      if(seen[k]) return;
-      seen[k] = 1;
-      out.push({min:p.min, text:p.text, ph:p.ph, from:x.n});
+      /* 同一句话可能同时属于两道菜（比如都要切蒜），合并成一条但把菜名都记下来，
+         界面上才能看出这条到底是为哪道菜干的 */
+      var hit = byKey[p.text];
+      if(hit){
+        if(hit.from.indexOf(x.n) < 0) hit.from.push(x.n);
+        return;
+      }
+      var it = {min:p.min, text:p.text, ph:p.ph, from:[x.n]};
+      byKey[p.text] = it;
+      out.push(it);
     });
   });
   out.sort(function(a,b){ return b.min - a.min; });
@@ -3268,8 +3275,11 @@ function viewToday(){
   else {
     h += '<ul class="prep">';
     preps.forEach(function(p){
+      /* 这行是「为哪道菜干的活」，缺了它「掰小朵装袋」就不知道是哪颗菜 */
+      var who = (p.from && p.from.length) ? p.from.join('、') : '';
       h += '<li><span class="pm">' + (p.min ? p.min + '′' : '—') + '</span><span class="pt">' + rich(p.text) +
-           (p.ph ? '<span class="ph">' + esc(p.ph) + '</span>' : '') + '</span></li>';
+           '<span class="ph">' + (who ? '<i class="pf">' + esc(who) + '</i>' : '') +
+           (p.ph ? esc(p.ph) : '') + '</span></span></li>';
     });
     h += '</ul>';
     h += '<div style="font-size:11.5px;color:#A9A398;margin-top:8px">含煮、泡这类不用站着的等待时间</div>';
@@ -7286,6 +7296,30 @@ if(location.search.indexOf('test') >= 0){
   chk('备料：早上现做的不进「今晚」清单', (function(){
     var pl = prepList({protein:findItem('p04'), fiber:findItem('f02'), carb:findItem('c07')});
     return !pl.some(function(x){ return /早上现做/.test(x.text); });
+  })());
+
+  chk('备料：每条都带得出是哪道菜的活', (function(){
+    var pl = prepList({protein:findItem('p09'), fiber:findItem('f13'), carb:findItem('c03')});
+    return pl.length > 0 && pl.every(function(x){
+      return Array.isArray(x.from) && x.from.length > 0 && x.from.every(function(n){ return !!n; });
+    });
+  })());
+
+  chk('备料：两道菜撞同一句话时，两个菜名都留着', (function(){
+    var a = {n:'甲菜', prep:[{min:1, text:'蒜切末'}]};
+    var b = {n:'乙菜', prep:[{min:1, text:'蒜切末'}]};
+    var pl = prepList({protein:a, fiber:b, carb:null});
+    var hit = pl.filter(function(x){ return x.text === '蒜切末'; });
+    return hit.length === 1 && hit[0].from.length === 2;
+  })());
+
+  chk('备料：每条都说清了是哪样菜，不许出现光杆「洗好」「切块」', (function(){
+    var vague = /^(洗好|切块|择好|掰小朵|整颗|整根|去老梗|切块装盒|放电压力锅)/;
+    return ITEMS.every(function(r){
+      return (r.prep || []).every(function(p){
+        return !(p && typeof p === 'object' && vague.test(String(p.text || '')));
+      });
+    });
   })());
 
   chk('备份：带 inventory 的陌生 JSON 也会被拒绝', (function(){
