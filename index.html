@@ -513,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 09:26';
+var BUILD = '2026-12-01 22:56';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -2770,6 +2770,17 @@ function renderKeep(){
   try{ window.scrollTo(0, sy); }catch(e){}
 }
 
+/* 「今天要买」连点：买掉一样，清单短一行，后面的按钮整体上移一行。
+   只还原 scrollY 的话，手指底下会变成下一行、越点越偏；
+   所以按「原来排在它后面的那个按钮，现在跑哪儿去了」来补偿，
+   把它拉回刚才那个位置，手指不动就能接着点。
+   sy: 点之前的滚动量；top0: 刚点的按钮离屏幕顶的距离；nextTop: 它后面那个按钮现在的位置。
+   买空了（nextTop 为 null）就只还原原位置。 */
+function buyKeepPos(sy, top0, nextTop){
+  if(nextTop == null) return Math.max(0, Number(sy) || 0);
+  return Math.max(0, (Number(sy) || 0) + (Number(nextTop) - Number(top0)));
+}
+
 function render(){
   ensurePick();
   var h = '';
@@ -4714,7 +4725,22 @@ document.addEventListener('click', function(e){
 
   /* 冰箱 */
   else if(act === 'buyAdd'){
+    /* 一次买好几样，点一个不能把人弹回页面顶上（原来 render 会 scrollTo(0,0)，
+       于是每加一样都得重新翻到最下面）。位置口径见 buyKeepPos */
+    var sy0 = 0;
+    try{ sy0 = window.scrollY || 0; }catch(e){}
+    var buys = [].slice.call(document.querySelectorAll('.buywrap .buy'));
+    var bIdx = buys.indexOf(el);
+    var bTop = 0;
+    try{ bTop = el.getBoundingClientRect().top; }catch(e){}
     invAdd(id, 1); save(); render();
+    try{
+      var buys2 = [].slice.call(document.querySelectorAll('.buywrap .buy'));
+      var nxt = bIdx >= 0 ? buys2[bIdx] : null;
+      var nTop = null;
+      if(nxt && nxt.getBoundingClientRect) nTop = nxt.getBoundingClientRect().top;
+      window.scrollTo(0, buyKeepPos(sy0, bTop, nTop));
+    }catch(e){}
     toast((ingName(id)) + ' 记进冰箱了');
   }
   else if(act === 'sheetAdd'){
@@ -5186,6 +5212,17 @@ if(location.search.indexOf('test') >= 0){
   chk('退回生鲜后没库存就该买', missingOf(cPasta).indexOf('pasta') >= 0);
   invAdd('pasta', 2);
   chk('退回生鲜后买了就不缺了', missingOf(cPasta).indexOf('pasta') < 0);
+
+  /* 连点「今天要买」：点掉一样后清单短一行，后面的按钮整体上移。
+     只还原 scrollY 会越点越偏，必须把那一个按钮拉回原地。
+     场景：滚到 800，点的那颗离屏幕顶 300，它后面那颗现在到了 252（上移一行 48）。 */
+  chk('今天要买：连点后下一个按钮仍在手指底下',
+      buyKeepPos(800, 300, 252) === 752,
+      String(buyKeepPos(800, 300, 252)));
+  chk('今天要买：点的是最后一样时只还原位置',
+      buyKeepPos(800, 300, null) === 800);
+  chk('今天要买：买空了也不会算出负数滚动量',
+      buyKeepPos(10, 600, 100) === 0);
   pantryAdd('意面');
   chk('加进常备品会撤掉冰箱里那几份', !state.inventory.some(function(x){ return x.id === 'pasta'; }),
       '还剩 ' + state.inventory.length + ' 行');
