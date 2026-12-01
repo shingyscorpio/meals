@@ -513,7 +513,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 09:05';
+var BUILD = '2026-12-01 09:12';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -600,6 +600,8 @@ function dataDefaults(){
     ings:{}, ingG:{}, groups: DEFAULT_GROUPS.slice(),
     pantry:[], notPantry:[],
     recs: null, recDone: {}, recFetched: 0,
+    /* 覆盖令的已消费账本；默认空 = 我改过的菜一道都不许被装包冲掉 */
+    foDone:{},
     today: { date:'', skipped:[], locks:{}, pick:null, eaten:null, consumed:null }
   };
 }
