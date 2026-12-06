@@ -413,7 +413,7 @@ var ING = {
   egg:'蛋', yogurt:'酸奶', fruit:'水果', spinach:'菠菜', mushroom:'口蘑', shiitake:'干香菇', okra:'秋葵',
   waterSpinach:'空心菜', lettuce:'生菜', cucumber:'黄瓜', carrot:'胡萝卜', zucchini:'西葫芦',
   tomato:'番茄', greenPepper:'青椒', choySum:'菜心', broccoli:'西兰花', chrysanthemum:'茼蒿',
-  woodEar:'木耳', potato:'土豆', pumpkin:'南瓜', onion:'洋葱', corn:'玉米', sweetPotato:'红薯',
+  woodEar:'木耳', potato:'土豆', pumpkin:'南瓜', onion:'洋葱', corn:'玉米', pea:'豌豆', sweetPotato:'红薯',
   purpleSweetPotato:'紫薯', yam:'山药', chickpea:'鹰嘴豆', mixedGrain:'杂粮米', bread:'全麦面包',
   mantou:'全麦馒头', oats:'燕麦片', milk:'牛奶', beef:'牛里脊', chickenBreast:'鸡胸',
   chickenThigh:'鸡腿肉', pork:'猪里脊', porkMince:'猪肉末', tofuSoft:'嫩豆腐', tofuFirm:'老豆腐', nuts:'坚果',
@@ -461,6 +461,7 @@ var SHELF = {
   purpleSweetPotato:{g:'根茎',d:21,note:'常温三周'},
   yam:{g:'根茎',d:21,note:'整根三周，切开 3 天'},
   corn:{g:'根茎',d:3,note:'糖分掉得快，3 天内煮'},
+  pea:{g:'根茎',d:3,fresh:1,note:'剥好当天吃完；带壳冷藏能多放两天'},
   /* 肉：冷藏只算 2 天，当天用不完就冷冻 */
   chickenBreast:{g:'肉类',d:2,note:'冷藏 2 天，超了冷冻'},
   chickenThigh:{g:'肉类',d:2,note:'冷藏 2 天'},
@@ -513,7 +514,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-01 22:59';
+var BUILD = '2026-12-06 20:22';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -671,6 +672,7 @@ var ING_ALIAS = {
   '口蘑':'mushroom','蘑菇':'mushroom','香菇':'shiitakeFresh','鲜香菇':'shiitakeFresh','干香菇':'shiitake','花菇':'shiitake','木耳':'woodEar',
   '土豆':'potato','马铃薯':'potato','南瓜':'pumpkin','红薯':'sweetPotato','地瓜':'sweetPotato',
   '紫薯':'purpleSweetPotato','山药':'yam','玉米':'corn',
+  '豌豆':'pea','青豆':'pea','豌豆粒':'pea','豌豆米':'pea','鲜豌豆':'pea','甜豆':'pea',
   '嫩豆腐':'tofuSoft','内酯豆腐':'tofuSoft','老豆腐':'tofuFirm','北豆腐':'tofuFirm','豆腐':'tofuFirm',
   '包菜':'cabbage','卷心菜':'cabbage','圆白菜':'cabbage','洋白菜':'cabbage','甘蓝':'cabbage',
   '油菜':'yuChoy','上海青':'yuChoy','小油菜':'yuChoy','青菜':'yuChoy',
