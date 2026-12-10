@@ -77,6 +77,46 @@
   .buy.fresh{background:#F4EFE4;color:#8A7248}
   .buy.fixed{background:#F2F0EA;color:#8A8478;cursor:default}
 
+  /* ---------- 营养分析 ---------- */
+  .nu-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px}
+  .nu-top .k{font-size:11.5px;color:#9A9488}
+  .nu-who{border:1px solid #E7E2D7;background:#FBFAF6;border-radius:9px;padding:4px 9px;
+    font-size:11.5px;color:#5C574C;font-family:inherit;cursor:pointer;line-height:1.3}
+  .nu-who:active{background:#F0EDE4}
+  .nu-row{display:flex;align-items:center;gap:8px;padding:3px 0}
+  .nu-lab{flex:0 0 56px;font-size:11.5px;color:#5E5A50;white-space:nowrap}
+  .nu-track{flex:1;min-width:0;height:6px;border-radius:4px;background:#F1EDE4;overflow:hidden}
+  .nu-fill{display:block;height:100%;border-radius:4px;background:#3C6B4F}
+  .nu-fill.mid{background:#C08A3E}
+  .nu-fill.low{background:#B0453A}
+  .nu-val{flex:0 0 88px;text-align:right;font-size:10.5px;color:#8A8478;font-variant-numeric:tabular-nums}
+  .nu-macro{display:flex;height:8px;border-radius:5px;overflow:hidden;margin:2px 0 7px;background:#F1EDE4}
+  .nu-macro i{display:block;height:100%}
+  .nu-macro i.p{background:#3C6B4F}
+  .nu-macro i.f{background:#C08A3E}
+  .nu-macro i.c{background:#7C8C9E}
+  .nu-lg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#8A8478;margin-bottom:9px}
+  .nu-lg b{font-weight:600;color:#4F4A41}
+  .nu-sub{font-size:11px;color:#8A8478;margin:13px 0 4px;letter-spacing:.04em}
+  .nu-advice{background:#FBFAF5;border:1px solid #EFEAE0;border-radius:11px;
+    padding:8px 10px;font-size:11.5px;color:#5E5A50;line-height:1.7;margin-top:10px}
+  .nu-advice b{color:#B0453A;font-weight:600}
+  .nu-advice.ok b{color:#3C6B4F}
+  .nu-days{display:flex;gap:3px;align-items:flex-end;height:34px;margin:3px 0 3px}
+  .nu-col{flex:1;height:100%;display:flex;align-items:flex-end;background:#F7F4EC;
+    border-radius:3px;overflow:hidden}
+  .nu-col i{display:block;width:100%;min-height:3px;border-radius:3px;background:#E9E4D9}
+  .nu-col i.ok{background:#3C6B4F}
+  .nu-col i.mid{background:#C08A3E}
+  .nu-col i.low{background:#D9A99C}
+  .nu-col i.none{background:#EFEAE0}
+  .nu-axis{display:flex;justify-content:space-between;font-size:10px;color:#A9A398}
+  .nu-note{font-size:10.5px;color:#A9A398;line-height:1.65;margin-top:9px}
+  .nu-dish{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#5E5A50;
+    padding:4px 0;border-bottom:1px dashed #F0ECE3}
+  .nu-dish:last-child{border-bottom:0}
+  .nu-dish span{color:#9A9488;font-size:11px}
+
   /* 自定义输入 */
   .cuswrap{display:flex;gap:8px;margin-top:10px}
   .cuswrap input{flex:1;min-width:0;border:1px solid #E7E2D7;background:#fff;border-radius:12px;
@@ -514,7 +554,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-06 20:22';
+var BUILD = '2026-12-10 20:45';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -585,6 +625,11 @@ state.packSigSkip = state.packSigSkip || '';
    令牌只用一次：装完记在这儿，之后同一令牌不再盖，等价于线上自己归 0。
    哪天真要再盖一次，我把 fo 换一个新数，这里对不上就又盖一次。 */
 state.foDone = state.foDone || {};
+/* 营养参考量的口径：mix 成人均值 / m 男 / f 女。老数据没有，默认均值。
+   这里只做字面判断，别读 NUTRI_TGT——那份表在这行下面才赋值 */
+state.nutriWho = (state.nutriWho === 'm' || state.nutriWho === 'f') ? state.nutriWho : 'mix';
+state.nutriMouths = (Number(state.nutriMouths) >= 1 && Number(state.nutriMouths) <= 6)
+  ? Math.round(Number(state.nutriMouths)) : 1;
 /* 老数据的自定义食材、旧分类名要搬进新结构（幂等，重复跑没事）。
    但**不能在这里跑**：matchIng → isSeasoning 要读 SEASON_WORDS / ING_ALIAS，
    而那几个词表是 var，此刻还没赋值（undefined.some 直接抛错，整个脚本中途死掉，
@@ -603,6 +648,8 @@ function dataDefaults(){
     recs: null, recDone: {}, recFetched: 0,
     /* 覆盖令的已消费账本；默认空 = 我改过的菜一道都不许被装包冲掉 */
     foDone:{},
+    /* 营养参考量按谁算 */
+    nutriWho:'mix', nutriMouths:1,
     today: { date:'', skipped:[], locks:{}, pick:null, eaten:null, consumed:null }
   };
 }
@@ -649,6 +696,480 @@ function resetToday(){
    菜谱导入：把复制下来的文字（或抓来的网页正文）变成一条草稿。
    只认菜名、用料、步骤；时间/火/器具按关键词猜，最后一定要人确认。
    ============================================================ */
+/* ============================================================
+   营养成分分析
+   ------------------------------------------------------------
+   库里的数字是「每 100 g 可食部（生重）」的含量，取自《中国食物成分表》
+   第 6 版（中国疾控中心营养与健康所）。参考摄入量取自《中国居民膳食
+   营养素参考摄入量（2023 版）》。
+
+   菜谱用料只写了「番茄 2 个」，没写克数——家常做法本来就说不清。
+   所以这里给每样食材一个「一道菜的常见用量」去估克数，再按锅型补上
+   烹调油和盐。这是估算不是称重：看的是「这阵子缺不缺、结构偏不偏」，
+   不是某天精确到毫克。误差大概 ±20%，看趋势完全够用。
+
+   为什么要补油盐：菜谱用料表里从来不写油盐（写了也被当调料过滤掉）。
+   不补的话脂肪永远偏低、钠永远是 0，这两项等于没测。
+   ============================================================ */
+var NUTRI_KEYS = ['e','p','fat','cho','fb','ca','fe','zn','va','vc','vd','b1','b2','fol','k','mg','na'];
+var NUTRI_NAMES = {e:'能量',p:'蛋白质',fat:'脂肪',cho:'碳水',fb:'膳食纤维',ca:'钙',fe:'铁',
+  zn:'锌',va:'维生素A',vc:'维生素C',vd:'维生素D',b1:'维生素B1',b2:'维生素B2',
+  fol:'叶酸',k:'钾',mg:'镁',na:'钠'};
+var NUTRI_UNIT = {e:'kcal',p:'g',fat:'g',cho:'g',fb:'g',ca:'mg',fe:'mg',zn:'mg',va:'μg',
+  vc:'mg',vd:'μg',b1:'mg',b2:'mg',fol:'μg',k:'mg',mg:'mg',na:'mg'};
+/* 每个元素对应上面 NUTRI_KEYS 的顺序 */
+var NUTRI = {
+  /* 蛋奶豆 */
+  egg:          [144,13.3,8.8,2.8,0,56,2.0,1.10,234,0,2.0,0.11,0.27,47,154,10,131.5],
+  milk:         [65,3.3,3.6,4.9,0,107,0.3,0.42,24,1,0.3,0.03,0.14,5,109,11,37.2],
+  yogurt:       [72,2.5,2.7,9.3,0,118,0.4,0.53,26,1,0.1,0.03,0.15,11,150,12,39.8],
+  yogurtGreek:  [97,9.0,5.0,4.0,0,110,0.1,0.5,20,0,0,0.03,0.20,7,140,11,35],
+  cheese:       [328,25.7,23.5,3.5,0,799,0.7,3.1,152,0,0.5,0.03,0.36,18,120,30,1600],
+  tofuSoft:     [57,5.7,3.5,2.0,0.4,113,1.0,0.60,0,0,0,0.04,0.03,20,125,36,6.4],
+  tofuFirm:     [116,9.2,8.1,3.0,0.5,105,1.5,0.74,0,0,0,0.05,0.03,40,106,63,7.3],
+  chickpea:     [164,8.9,2.6,27.4,7.6,49,2.9,1.53,1,1.3,0,0.12,0.06,172,291,48,7],
+
+  /* 肉蛋海鲜 */
+  beef:         [107,22.2,0.9,2.4,0,3,2.8,3.71,4,0,0.1,0.03,0.12,6,330,25,53.6],
+  pork:         [155,20.2,7.9,0.7,0,6,1.5,2.30,5,0,0.1,0.47,0.12,5,317,28,43.2],
+  porkMince:    [143,20.3,6.2,1.5,0,6,1.4,2.20,5,0,0.1,0.22,0.16,5,300,20,57],
+  porkBelly:    [349,13.6,30.8,2.4,0,6,1.0,1.6,6,0,0.2,0.24,0.09,3,204,12,59],
+  chickenBreast:[118,19.4,5.0,2.5,0,3,0.6,0.51,16,0,0.2,0.07,0.13,4,338,28,34.4],
+  chickenThigh: [181,16.0,13.0,0,0,6,1.5,1.12,44,0,0.2,0.02,0.14,6,242,7,64.4],
+  bacon:        [260,17.0,21.0,2.0,0,8,1.5,1.8,0,0,0.2,0.30,0.10,2,250,15,800],
+  luncheon:     [229,9.4,15.9,6.5,0,6,1.3,1.5,0,0,0,0.24,0.09,3,220,12,981],
+  ham:          [190,16.0,12.0,3.0,0,8,1.5,1.8,0,0,0.1,0.30,0.10,2,250,15,1000],
+  shrimp:       [93,18.6,0.8,2.8,0,62,1.5,1.5,15,0,0.1,0.01,0.07,5,215,43,165],
+  salmon:       [195,22.0,11.0,0,0,10,0.8,0.5,20,0,10,0.10,0.20,10,350,30,800],
+  tuna:         [116,25.0,1.0,0,0,10,1.0,0.7,5,0,2,0.02,0.08,4,250,25,400],
+
+  /* 叶菜 / 果菜 / 菌菇 */
+  spinach:      [23,2.9,0.4,3.6,2.2,66,2.9,0.85,487,32,0,0.04,0.11,110,311,58,85.6],
+  waterSpinach: [20,2.2,0.3,3.6,1.4,99,2.3,0.39,253,25,0,0.03,0.08,78,243,29,94.3],
+  choySum:      [25,2.8,0.5,3.5,1.7,96,1.2,0.5,160,44,0,0.05,0.10,90,236,26,61],
+  yuChoy:       [23,1.8,0.5,3.8,1.1,108,1.2,0.33,103,36,0,0.04,0.11,90,210,22,55.8],
+  lettuce:      [15,1.3,0.3,2.0,0.7,34,0.9,0.27,99,13,0,0.03,0.06,73,170,18,32.8],
+  chrysanthemum:[24,1.9,0.3,3.9,1.2,73,2.5,0.35,252,18,0,0.04,0.09,110,220,20,161],
+  cilantro:     [31,1.8,0.4,6.2,1.2,101,2.9,0.45,193,48,0,0.04,0.14,49,272,33,48.5],
+  cabbage:      [24,1.5,0.2,4.6,1.0,49,0.6,0.25,12,40,0,0.03,0.03,43,124,12,27.2],
+  broccoli:     [36,4.1,0.6,4.3,1.6,67,1.0,0.78,100,51,0,0.09,0.13,116,293,21,18.8],
+  tomato:       [20,0.9,0.2,4.0,1.2,10,0.4,0.13,46,19,0,0.03,0.03,22,163,9,5],
+  cucumber:     [16,0.8,0.2,2.9,0.5,24,0.5,0.18,15,9,0,0.02,0.03,8,102,15,4.9],
+  carrot:       [39,1.0,0.2,8.8,2.8,32,1.0,0.23,688,13,0,0.04,0.03,14,190,14,71.4],
+  zucchini:     [19,0.8,0.2,3.8,0.6,15,0.3,0.12,5,6,0,0.03,0.03,20,92,9,5],
+  greenPepper:  [22,1.0,0.2,5.4,1.4,14,0.8,0.19,57,72,0,0.03,0.03,15,209,12,3.3],
+  eggplant:     [23,1.1,0.2,4.9,1.3,24,0.5,0.23,8,5,0,0.03,0.03,14,142,13,5.4],
+  okra:         [25,1.9,0.2,4.9,3.2,45,0.5,0.3,35,10,0,0.05,0.06,60,95,30,3],
+  pumpkin:      [23,0.7,0.1,5.3,1.8,16,0.4,0.14,74,8,0,0.03,0.04,10,145,8,0.8],
+  mushroom:     [20,2.7,0.1,4.1,2.1,6,1.2,0.92,0,2,0.2,0.08,0.35,17,312,9,8.3],
+  enoki:        [32,2.4,0.4,6.0,2.7,2,1.4,0.39,5,2,0.2,0.15,0.19,21,195,17,4.3],
+  shiitakeFresh:[26,2.2,0.3,5.2,3.3,2,0.3,0.66,0,1,0.4,0.08,0.08,30,20,11,1.4],
+  shiitake:     [274,20.0,1.2,61.7,31.6,83,10.5,8.57,0,5,3.0,0.19,1.26,163,464,147,11.2],
+  woodEar:      [27,1.5,0.2,6.0,2.6,34,5.5,0.53,3,1,0,0.01,0.05,8,52,15,8.5],
+  nori:         [250,26.7,1.1,44.1,21.6,264,54.9,2.47,228,2,0,0.27,1.02,116,1796,105,710],
+
+  /* 根茎 / 主食 */
+  potato:       [77,2.0,0.2,17.2,0.7,8,0.8,0.37,1,27,0,0.08,0.04,21,342,23,2.7],
+  sweetPotato:  [106,1.4,0.2,25.2,1.6,23,0.5,0.15,125,26,0,0.05,0.04,11,130,12,28.5],
+  purpleSweetPotato:[100,1.3,0.2,23.5,1.8,20,0.5,0.15,110,18,0,0.05,0.04,10,150,12,25],
+  yam:          [57,1.9,0.2,12.4,0.8,16,0.3,0.27,3,5,0,0.05,0.02,7,213,20,18.6],
+  corn:         [112,4.0,1.2,22.8,2.9,3,1.1,0.90,7,16,0,0.16,0.11,12,238,32,1.1],
+  pea:          [111,7.4,0.3,21.2,3.0,21,1.7,1.29,37,14,0,0.43,0.09,82,332,43,1.2],
+  onion:        [40,1.1,0.2,9.0,0.9,24,0.6,0.23,3,8,0,0.03,0.03,16,147,15,4.4],
+  rice:         [116,2.6,0.3,25.9,0.3,7,0.3,0.3,0,0,0,0.02,0.03,3,30,10,2.5],
+  mixedGrain:   [350,8.5,2.5,72.0,3.5,30,2.5,2.0,0,0,0,0.25,0.12,30,250,80,3],
+  oats:         [377,15.0,6.7,66.9,5.3,186,7.0,2.59,0,0,0,0.30,0.13,30,214,177,3.7],
+  bread:        [246,9.0,3.5,43.0,6.0,60,2.5,1.5,0,0,0,0.25,0.15,40,250,80,400],
+  bagel:        [257,10.0,1.7,50.0,4.0,20,2.5,1.0,0,0,0,0.20,0.10,30,150,40,450],
+  wrap:         [280,9.0,6.0,45.0,5.0,50,2.5,1.5,0,0,0,0.20,0.12,30,200,60,450],
+  mantou:       [236,7.5,1.5,48.0,3.5,30,2.0,0.9,0,0,0,0.15,0.07,25,130,40,300],
+  pasta:        [351,12.0,1.5,72.0,3.0,20,1.5,1.2,0,0,0,0.10,0.06,20,180,30,6],
+  soba:         [340,11.3,2.3,70.0,5.0,35,2.5,1.5,0,0,0,0.20,0.10,20,200,90,20],
+  quinoa:       [368,14.1,6.1,57.2,7.0,47,4.6,3.1,1,0,0,0.36,0.32,184,563,197,5],
+  wonton:       [230,9.0,7.0,32.0,1.0,40,1.5,1.0,10,0,0.1,0.10,0.08,15,150,20,700],
+  pancake:      [330,7.0,18.0,36.0,1.5,25,1.5,0.9,0,0,0,0.10,0.06,10,120,18,500],
+
+  /* 水果 / 坚果 / 其他 */
+  fruit:        [52,0.6,0.2,12.5,1.5,18,0.4,0.2,15,30,0,0.04,0.03,20,200,12,2],
+  apple:        [53,0.4,0.2,13.7,1.7,4,0.3,0.19,3,3,0,0.02,0.02,3,119,4,1.6],
+  banana:       [93,1.4,0.2,22.0,3.1,7,0.4,0.18,5,8,0,0.02,0.04,20,256,43,0.8],
+  blueberry:    [57,0.7,0.3,14.5,2.4,6,0.3,0.16,3,10,0,0.04,0.04,6,77,6,1],
+  avocado:      [171,2.0,15.3,7.4,2.1,10,0.6,0.42,61,8,0,0.06,0.14,81,599,29,7],
+  passionFruit: [97,2.2,0.7,23.4,10.4,12,1.6,0.1,32,30,0,0.02,0.13,14,348,29,28],
+  nuts:         [600,18.0,52.0,20.0,8.0,80,3.5,3.0,5,1,0,0.30,0.15,60,600,200,10],
+  chia:         [486,16.5,30.7,42.0,34.4,631,7.7,4.6,0,1.6,0,0.62,0.17,49,407,335,16],
+  peanutButter: [600,25.0,50.0,20.0,6.0,43,1.9,2.5,0,0,0,0.20,0.10,60,650,180,400],
+  kimchi:       [20,1.5,0.3,3.0,1.6,40,0.6,0.3,30,10,0,0.03,0.05,30,200,20,1200],
+  frozenVeg:    [45,2.5,0.4,7.0,3.0,25,0.8,0.5,200,15,0,0.06,0.08,40,180,15,30],
+  ketchup:      [112,1.5,0.2,25.0,1.0,30,1.0,0.3,60,5,0,0.03,0.05,10,300,15,1100],
+  oil:          [900,0,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  salt:         [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39300]
+};
+/* 把上面的数组摊成 {e:…,p:…}，后面全都按名字取，免得数下标数错 */
+(function(){
+  Object.keys(NUTRI).forEach(function(k){
+    if(!Array.isArray(NUTRI[k])) return;
+    var a = NUTRI[k], o = {};
+    NUTRI_KEYS.forEach(function(n, i){ o[n] = a[i] || 0; });
+    NUTRI[k] = o;
+  });
+})();
+
+/* 一道菜里大概用多少克（生重）。按家常份量估：一盘炒青菜 150 g、
+   一份肉 100 g、一个蛋 50 g。菜谱不会写克数，这里就是那份「默认值」 */
+var NUTRI_USE = {
+  egg:50, milk:200, yogurt:100, yogurtGreek:100, cheese:20,
+  tofuSoft:150, tofuFirm:120, chickpea:40,
+  beef:100, pork:100, porkMince:80, porkBelly:100, chickenBreast:120, chickenThigh:120,
+  bacon:40, luncheon:50, ham:30, shrimp:100, salmon:80, tuna:80,
+  spinach:150, waterSpinach:150, choySum:150, yuChoy:150, lettuce:100, chrysanthemum:150,
+  cilantro:10, cabbage:150, broccoli:150, tomato:150, cucumber:100, carrot:60,
+  zucchini:150, greenPepper:80, eggplant:150, okra:120, pumpkin:150,
+  mushroom:100, enoki:100, shiitakeFresh:80, shiitake:8, woodEar:30, nori:3,
+  potato:120, sweetPotato:150, purpleSweetPotato:150, yam:100, corn:100, pea:80, onion:80,
+  rice:150, mixedGrain:80, oats:40, bread:60, bagel:80, wrap:70, mantou:80,
+  pasta:80, soba:80, quinoa:60, wonton:150, pancake:100,
+  fruit:100, apple:150, banana:100, blueberry:80, avocado:80, passionFruit:40,
+  nuts:15, chia:8, peanutButter:15, kimchi:40, frozenVeg:100, ketchup:15
+};
+/* 自己新建的食材没有克数，按同类菜的常见用量给一个 */
+var NUTRI_USE_AVG = {'叶菜':150,'果菜':150,'菌菇':100,'根茎':110,'肉类':100,
+  '豆制品':150,'水果':100,'其他':60};
+/* 也没有成分数据时，按同类均值兜底——总比记成 0 强，0 会把「缺」算得更假 */
+var NUTRI_FALL = {
+  '叶菜':[25,2.2,0.4,3.8,1.8,80,1.8,0.4,200,25,0,0.05,0.10,80,250,25,50],
+  '果菜':[25,1.2,0.2,4.8,1.5,20,0.5,0.2,60,20,0,0.04,0.04,20,180,15,10],
+  '菌菇':[30,2.5,0.4,5.5,2.7,10,1.2,0.6,20,3,0.5,0.10,0.30,25,250,15,10],
+  '根茎':[80,1.8,0.2,18.0,1.2,15,0.6,0.3,30,15,0,0.07,0.04,15,250,18,10],
+  '肉类':[160,19.0,9.0,1.5,0,5,1.6,2.2,10,0,0.3,0.25,0.12,6,300,22,60],
+  '豆制品':[85,8.5,5.5,2.5,0.6,110,1.5,0.7,0,0,0,0.05,0.04,30,110,50,10],
+  '水果':[55,0.7,0.2,13.0,1.5,15,0.4,0.2,20,25,0,0.04,0.03,20,200,12,2],
+  '其他':[120,5.0,4.0,15.0,1.5,40,1.0,0.8,50,10,0,0.10,0.08,25,200,20,100]
+};
+(function(){
+  Object.keys(NUTRI_FALL).forEach(function(k){
+    var a = NUTRI_FALL[k], o = {};
+    NUTRI_KEYS.forEach(function(n, i){ o[n] = a[i] || 0; });
+    NUTRI_FALL[k] = o;
+  });
+})();
+/* 名字里带这些字的，借同一种东西的成分——用户自己起的食材名（「全麦吐司」）
+   在库里没有条目，但它是什么东西很清楚。长的放前面，先匹配更具体的 */
+var NUTRI_PROXY = [
+  ['全麦贝果','bagel'],['贝果','bagel'],['全麦卷饼','wrap'],['卷饼','wrap'],
+  ['全麦吐司','bread'],['吐司','bread'],['面包','bread'],
+  ['希腊酸奶','yogurtGreek'],['酸奶','yogurt'],['牛奶','milk'],
+  ['芝士','cheese'],['奶酪','cheese'],['花生酱','peanutButter'],
+  ['牛油果','avocado'],['苹果','apple'],['香蕉','banana'],['蓝莓','blueberry'],
+  ['藜麦','quinoa'],['荞麦面','soba'],['泡菜','kimchi'],['火腿','ham'],
+  ['冷冻蔬菜','frozenVeg'],['蔬菜粒','frozenVeg'],['番茄酱','ketchup'],
+  ['虾','shrimp'],['三文鱼','salmon'],['金枪鱼','tuna'],
+  ['紫菜','nori'],['海苔','nori'],['小番茄','tomato'],['西红柿','tomato'],['番茄','tomato'],
+  ['菌菇','mushroom'],['杂粮馒头','mantou'],['燕麦','oats'],['米饭','rice'],
+  ['豆腐','tofuFirm'],['坚果','nuts'],['培根','bacon'],['午餐肉','luncheon'],['鸡蛋','egg']
+];
+/* 锅型 → [烹调油 g, 盐 g]。炒锅油多，水煮/蒸只算一点拌的，微波更少 */
+var NUTRI_OIL = {pan:[8,1.2], water:[2,0.8], steamer:[2,0.8], airfryer:[1,0.5],
+  microwave:[1,0.5], pre:[0,0], none:[0,0]};
+
+/* 每天参考量：成人均值 / 男（轻体力 2250）/ 女（1800）。
+   参考《中国居民膳食营养素参考摄入量（2023 版）》 */
+var NUTRI_TGT = {
+  mix:{e:2000,p:65,fat:65,cho:250,fb:25,ca:800,fe:15,zn:10,va:750,vc:100,vd:10,
+       b1:1.4,b2:1.4,fol:400,k:2000,mg:330,na:2000},
+  m:  {e:2250,p:65,fat:70,cho:280,fb:25,ca:800,fe:12,zn:12.5,va:800,vc:100,vd:10,
+       b1:1.4,b2:1.4,fol:400,k:2000,mg:330,na:2000},
+  f:  {e:1800,p:55,fat:55,cho:225,fb:25,ca:800,fe:20,zn:7.5,va:700,vc:100,vd:10,
+       b1:1.2,b2:1.2,fol:400,k:2000,mg:330,na:2000}
+};
+/* 一天三顿，一顿按三分之一算。这个 app 记的是「今天这顿」，
+   拿全天目标去比，永远显示「才吃了三成」，看不出好坏；
+   按三成算，才看得出「这顿本身配得齐不齐」 */
+var NUTRI_MEAL = 1 / 3;
+var NUTRI_TGT_NAME = {mix:'成人均值', m:'男 · 2250 kcal', f:'女 · 1800 kcal'};
+
+/* 条形图里出现的 12 项 + 说明。vd 不进条形图：食物里本来就少，
+   天天显示 0 会让人以为吃错了，其实主要靠日晒 */
+var NUTRI_META = [
+  {k:'p',  n:'蛋白质',    bar:1, tip:'蛋、奶、豆制品、瘦肉'},
+  {k:'fb', n:'膳食纤维',  bar:1, tip:'全谷杂豆、叶菜、菌菇'},
+  {k:'ca', n:'钙',        bar:1, tip:'奶制品、豆腐、深绿叶菜'},
+  {k:'fe', n:'铁',        bar:1, tip:'红肉、动物血、深绿叶菜（配点维C）'},
+  {k:'zn', n:'锌',        bar:1, tip:'红肉、贝类、坚果'},
+  {k:'va', n:'维生素A',   bar:1, tip:'胡萝卜、南瓜、深绿叶菜、蛋黄'},
+  {k:'vc', n:'维生素C',   bar:1, tip:'彩椒、西兰花、番茄、水果'},
+  {k:'b1', n:'维生素B1',  bar:1, tip:'全谷杂粮、猪肉、豆类'},
+  {k:'b2', n:'维生素B2',  bar:1, tip:'奶、蛋、菌菇、绿叶菜'},
+  {k:'fol',n:'叶酸',      bar:1, tip:'深绿叶菜、豆类、藜麦'},
+  {k:'k',  n:'钾',        bar:1, tip:'蔬菜、水果、薯类'},
+  {k:'mg', n:'镁',        bar:1, tip:'坚果、全谷、深绿叶菜'},
+  {k:'vd', n:'维生素D',   bar:0, tip:'日晒 15 分钟、蛋黄、干香菇'}
+];
+
+function nutriWho(){ return NUTRI_TGT[state.nutriWho] ? state.nutriWho : 'mix'; }
+/* 这一桌几个人吃。参考量是「每人每天」的，三个人分一桌菜就各按三分之一算。
+   默认 1：这个 app 记的是「你今天这顿」，分量也按一个人估。
+   两个人分一桌菜就点一下改成 2 人，所有数字跟着对半 */
+function nutriMouths(){
+  var n = Number(state.nutriMouths);
+  return (n >= 1 && n <= 6) ? Math.round(n) : 1;
+}
+function nuPer(v){
+  var m = nutriMouths(), o = {};
+  NUTRI_KEYS.forEach(function(k){ o[k] = (v[k] || 0) / m; });
+  return o;
+}
+function nutriBase(k){ return (NUTRI_TGT[nutriWho()][k] || 0) * NUTRI_MEAL; }
+function nutriZero(){
+  var v = {};
+  NUTRI_KEYS.forEach(function(k){ v[k] = 0; });
+  return v;
+}
+function nutriDec(k){
+  return ({e:0,p:1,fat:1,cho:1,fb:1,ca:0,fe:1,zn:1,va:0,vc:0,vd:1,b1:2,b2:2,
+           fol:0,k:0,mg:0,na:0})[k] || 0;
+}
+function nutriFmt(k, v){
+  var d = nutriDec(k), m = Math.pow(10, d);
+  return (Math.round((Number(v) || 0) * m) / m).toFixed(d);
+}
+function nutriRound(v){
+  var o = {};
+  NUTRI_KEYS.forEach(function(k){ o[k] = Number(nutriFmt(k, v[k] || 0)); });
+  return o;
+}
+/* 食材 → 成分表。库里没有就按名字借同类，再没有就按分类均值 */
+function nutriIngData(id){
+  if(id && NUTRI[id]) return {d:NUTRI[id], est:0};
+  var nm = String((id && ingName(id)) || '');
+  for(var i = 0; i < NUTRI_PROXY.length; i++){
+    var pr = NUTRI_PROXY[i];
+    if(nm && nm.indexOf(pr[0]) >= 0 && NUTRI[pr[1]]) return {d:NUTRI[pr[1]], est:1};
+  }
+  var g = (id && SHELF[id] && SHELF[id].g) || guessGroup(nm) || '其他';
+  return {d:NUTRI_FALL[g] || NUTRI_FALL['其他'], est:1};
+}
+function nutriUse(id){
+  if(id && NUTRI_USE[id] != null) return NUTRI_USE[id];
+  var nm = String((id && ingName(id)) || '');
+  var g = (id && SHELF[id] && SHELF[id].g) || guessGroup(nm) || '其他';
+  return NUTRI_USE_AVG[g] || 60;
+}
+/* 一道菜：用料按克数累加，再按锅型补油盐 */
+var __dishNu = {};
+function dishNutri(it){
+  if(!it) return null;
+  var needs = it.needs || [];
+  var ck = it.id + '|' + needs.join(',') + '|' + it.vessel;
+  if(__dishNu[ck]) return __dishNu[ck];
+  var v = nutriZero(), est = 0, grams = 0;
+  needs.forEach(function(id){
+    var nd = nutriIngData(id), use = nutriUse(id);
+    if(nd.est) est++;
+    grams += use;
+    NUTRI_KEYS.forEach(function(k){ v[k] += (nd.d[k] || 0) * use / 100; });
+  });
+  var oil = NUTRI_OIL[it.vessel] || NUTRI_OIL.none;
+  if(oil[0]){ v.fat += oil[0]; v.e += oil[0] * 9; }
+  if(oil[1]){ v.na += oil[1] * 393; }
+  var out = {v:v, est:est, grams:grams, n:needs.length};
+  __dishNu[ck] = out;
+  return out;
+}
+function comboNutri(combo){
+  var v = nutriZero(), est = 0, nd = [];
+  slotsOf(combo).forEach(function(x){
+    var d = dishNutri(x);
+    if(!d) return;
+    est += d.est;
+    nd.push({n:x.n, e:Math.round(d.v.e), p:Number(nutriFmt('p', d.v.p)),
+             fb:Number(nutriFmt('fb', d.v.fb)), nu:d.v});
+    NUTRI_KEYS.forEach(function(k){ v[k] += d.v[k]; });
+  });
+  return {v:v, est:est, nd:nd, grams:nd.length};
+}
+/* 历史里那顿的营养：新记的有快照；老记录没存，就按当时的菜现算一遍。
+   菜删了就补不回来——少一道就少一份，界面上会说明 */
+function histNutri(h){
+  if(!h) return null;
+  if(h.nu) return {v:h.nu, est:0, nd:h.nd || [], snap:1};
+  var c = {protein:findItem(h.p), fiber:findItem(h.f), carb:findItem(h.c),
+           extra:(h.x || []).map(function(id){ return findItem(id); }).filter(Boolean)};
+  if(!slotsOf(c).length) return null;
+  return comboNutri(c);
+}
+
+/* 最近一周实际吃到的东西，哪几项明显不够。
+   少于 3 顿不看——两顿的数据算不出「这阵子」，只会瞎指方向 */
+var __gapKey = '', __gapVal = null;
+function nutriGapList(){
+  var key = nutriWho() + '|' + nutriMouths() + '|' + todayStr() + '|' + state.history.length;
+  if(key === __gapKey && __gapVal) return __gapVal;
+  var n = 0, sums = nutriZero(), mouths = nutriMouths();
+  state.history.forEach(function(h){
+    var d = daysBetween(h.date, todayStr());
+    if(!(d > 0 && d < 7)) return;      /* 不算今天：今天这顿是结果，不能拿它当依据 */
+    var nu = histNutri(h);
+    if(!nu) return;
+    n++;
+    NUTRI_KEYS.forEach(function(k){ sums[k] += (nu.v[k] || 0) / mouths; });
+  });
+  var out = [];
+  if(n >= 3){
+    NUTRI_META.forEach(function(m){
+      if(!m.bar) return;
+      var base = nutriBase(m.k);
+      var cover = base > 0 ? sums[m.k] / n / base : 1;
+      if(cover < 0.7) out.push({k:m.k, name:m.n, cover:cover, tip:m.tip});
+    });
+  }
+  out.sort(function(a, b){ return a.cover - b.cover; });
+  __gapKey = key; __gapVal = out;
+  return out;
+}
+
+/* ---------- 界面 ---------- */
+function nuRowHtml(m, v, base){
+  var pct = base > 0 ? Math.round(v / base * 100) : 0;
+  var w = Math.max(2, Math.min(100, pct));
+  var cls = pct < 50 ? ' low' : (pct < 80 ? ' mid' : '');
+  return '<div class="nu-row"><span class="nu-lab">' + m.n + '</span>' +
+    '<span class="nu-track"><i class="nu-fill' + cls + '" style="width:' + w + '%"></i></span>' +
+    '<span class="nu-val">' + nutriFmt(m.k, v) + ' / ' + nutriFmt(m.k, base) + ' ' +
+    NUTRI_UNIT[m.k] + '</span></div>';
+}
+function nuMacroHtml(v){
+  var ep = (v.p || 0) * 4, ef = (v.fat || 0) * 9, ec = (v.cho || 0) * 4;
+  var tot = ep + ef + ec;
+  if(tot <= 0) return '';
+  var pp = Math.round(ep / tot * 100), pf = Math.round(ef / tot * 100), pc = 100 - pp - pf;
+  var notes = [];
+  if(pp < 10) notes.push('蛋白占比偏低');
+  else if(pp > 25) notes.push('蛋白占比偏高');
+  if(pf > 32) notes.push('脂肪偏多');
+  if(pc < 45) notes.push('碳水偏少');
+  var h = '<div class="nu-macro"><i class="p" style="width:' + pp + '%"></i>' +
+          '<i class="f" style="width:' + pf + '%"></i>' +
+          '<i class="c" style="width:' + Math.max(0, pc) + '%"></i></div>' +
+          '<div class="nu-lg"><span>蛋白 <b>' + pp + '%</b></span>' +
+          '<span>脂肪 <b>' + pf + '%</b></span>' +
+          '<span>碳水 <b>' + pc + '%</b></span>' +
+          '<span style="color:#A9A398">（供能比 · 参考 10–20 / 20–30 / 50–65）</span></div>';
+  if(notes.length) h += '<div class="nu-advice" style="margin:2px 0 10px;padding:6px 9px">' +
+    notes.join(' · ') + '</div>';
+  return h;
+}
+/* 14 天：每格一天，越高说明这天达标（≥基准八成）的营养项越多 */
+function nuStripHtml(){
+  var cells = [], i;
+  for(i = 13; i >= 0; i--){
+    var ds = dstr(-i);
+    var h = null;
+    state.history.forEach(function(x){ if(x.date === ds) h = x; });
+    var nu = h ? histNutri(h) : null;
+    var hit = 0;
+    if(nu){
+      var per = nuPer(nu.v);
+      NUTRI_META.forEach(function(m){
+        if(m.bar && (per[m.k] || 0) >= nutriBase(m.k) * 0.8) hit++;
+      });
+    }
+    var cls = !nu ? 'none' : (hit >= 8 ? 'ok' : (hit >= 4 ? 'mid' : 'low'));
+    var hgt = nu ? Math.max(8, Math.round(hit / 12 * 100)) : 4;
+    var md = ds.slice(5).replace('-', '/');
+    cells.push('<span class="nu-col"><i class="' + cls + '" style="height:' + hgt + '%" title="' + md +
+               (nu ? ' · 达标 ' + hit + '/12 项' : ' · 没有记录') + '"></i></span>');
+  }
+  return '<div class="nu-days">' + cells.join('') + '</div>' +
+         '<div class="nu-axis"><span>14 天前</span><span>今天</span></div>' +
+         '<div class="nu-note" style="margin-top:2px">每格一天 · 绿 8 项以上达标 / 橙 4–7 / 浅红 1–3 / 空白＝没记录</div>';
+}
+function nutriWindow(days){
+  var n = 0, sums = nutriZero(), hitSum = 0, mouths = nutriMouths();
+  state.history.forEach(function(h){
+    var d = daysBetween(h.date, todayStr());
+    if(d < 0 || d >= days) return;
+    var nu = histNutri(h);
+    if(!nu) return;
+    n++;
+    var hit = 0;
+    NUTRI_META.forEach(function(m){
+      if(!m.bar) return;
+      var per = (nu.v[m.k] || 0) / mouths;
+      sums[m.k] += per;
+      if(per >= nutriBase(m.k) * 0.8) hit++;
+    });
+    hitSum += hit;
+  });
+  return {n:n, sums:sums, hit:n ? hitSum / n : 0};
+}
+function nutriTodayHtml(){
+  var pick = state.today.pick;
+  var mth = nutriMouths();
+  var h = '<div class="card"><div class="card-h"><b>这一顿的营养</b>' +
+          '<span>按每天的三分之一算</span></div>';
+  if(!pick){
+    return h + '<div class="empty">今天还没排菜，排好了这里就有数。</div></div>';
+  }
+  var cn = comboNutri(pick.combo), per = nuPer(cn.v);
+  h += '<div class="nu-top"><span class="k">整桌约 ' + Math.round(cn.v.e) + ' kcal' +
+       (mth > 1 ? ' · 每人 ' + Math.round(per.e) + ' kcal' : '') + '</span><span style="display:flex;gap:6px">' +
+       '<button class="nu-who" data-act="nutriWho">' + NUTRI_TGT_NAME[nutriWho()] + ' ›</button>' +
+       '<button class="nu-who" data-act="nutriMouths">' + mth + ' 人 ›</button></span></div>';
+  h += nuMacroHtml(per);
+  NUTRI_META.forEach(function(m){
+    if(m.bar) h += nuRowHtml(m, per[m.k] || 0, nutriBase(m.k));
+  });
+  h += '<div class="nu-note">另外：脂肪 ' + nutriFmt('fat', per.fat) + '/' +
+       nutriFmt('fat', nutriBase('fat')) + ' g · 钠 ' + Math.round(per.na) + '/' +
+       Math.round(nutriBase('na')) + ' mg · 维生素D ' + nutriFmt('vd', per.vd) + '/' +
+       nutriFmt('vd', nutriBase('vd')) + ' μg（食物里本来就少，主要靠日晒）</div>';
+  h += '<div class="nu-sub">这几道菜各占多少（每人）</div>';
+  cn.nd.forEach(function(d){
+    h += '<div class="nu-dish"><span style="color:#4F4A41">' + esc(d.n) + '</span>' +
+         '<span>' + Math.round(d.e / mth) + ' kcal · 蛋白 ' + nutriFmt('p', d.p / mth) + ' g · 纤维 ' +
+         nutriFmt('fb', d.fb / mth) + ' g</span></div>';
+  });
+  if(cn.est) h += '<div class="nu-note">有 ' + cn.est + ' 样食材成分表里没有，按同类均值估的，会有偏差。</div>';
+  h += '<div class="nu-note">成分按每 100 g 生重查表；一桌菜的用量按家常份量估，油盐按锅型补，再按 ' +
+       mth + ' 人分摊。误差大约 ±20%，看趋势够用，别拿它当医嘱。' +
+       '参考量 ' + NUTRI_TGT[nutriWho()].e + ' kcal/天，一天三顿各按三分之一。</div>';
+  return h + '</div>';
+}
+function nutriWinHtml(){
+  var w7 = nutriWindow(7), w30 = nutriWindow(30);
+  var h = '<div class="card" id="nuwin"><div class="card-h"><b>这阵子缺什么</b>' +
+          '<span>近 7 天 · ' + w7.n + ' 顿</span></div>';
+  if(!w7.n){
+    return h + '<div class="empty">还没有营养记录。今天点「就吃这个」，从这顿开始攒。</div>' +
+           '<div class="nu-note">老记录没有存营养成分，会按当时的菜现算一次；菜删掉了就补不回来。</div></div>';
+  }
+  var rows = [];
+  NUTRI_META.forEach(function(m){
+    if(!m.bar) return;
+    var avg = w7.sums[m.k] / w7.n;
+    var base = nutriBase(m.k);
+    rows.push({m:m, avg:avg, base:base, cover:base > 0 ? avg / base : 1});
+  });
+  rows.sort(function(a, b){ return a.cover - b.cover; });
+  rows.forEach(function(r){ h += nuRowHtml(r.m, r.avg, r.base); });
+  var low = rows.filter(function(r){ return r.cover < 0.7; }).slice(0, 3);
+  if(low.length){
+    h += '<div class="nu-advice"><div style="margin-bottom:4px">平均每顿吃到基准的：</div>' +
+         low.map(function(r){
+           return '<div><b>' + r.m.n + '</b> ' + Math.round(r.cover * 100) + '% · ' + r.m.tip + '</div>';
+         }).join('') + '</div>';
+  } else if(rows.every(function(r){ return r.cover >= 0.8; })){
+    h += '<div class="nu-advice ok"><div><b>12 项都够了</b> · 这七天的结构挺齐，接着这么配就行。</div></div>';
+  }
+  h += '<div class="nu-sub">14 天走势 · 越高越齐</div>' + nuStripHtml();
+  h += '<div class="nu-note">近 30 天有 ' + w30.n + ' 顿，平均每顿达标 ' +
+       (w30.n ? (Math.round(w30.hit * 10) / 10) + '/12 项' : '—') +
+       '（一项达到单餐基准的八成算达标）。只统计这个 app 里记下的菜——' +
+       '要是这里只记晚饭，那这些数字也只代表晚饭，不代表全天。</div>';
+  return h + '</div>';
+}
+
 var SEASON_WORDS = ['盐','糖','白糖','冰糖','油','食用油','花生油','橄榄油','生抽','老抽','酱油',
   '蚝油','料酒','黄酒','醋','香醋','陈醋','米醋','淀粉','生粉','玉米淀粉','胡椒粉','白胡椒','黑胡椒',
   '花椒','干辣椒','辣椒面','辣椒粉','芝麻','香油','芝麻油','豆瓣酱','甜面酱','番茄酱','沙拉酱',
@@ -2354,11 +2875,34 @@ function evaluate(combo, date, opts){
   var taste = tastePenalty(slots);
   s += TASTE_W * taste.pen;
 
+  /* 营养缺口：最近一周缺什么，今天往什么上偏一点。
+     这是软偏好，不是硬约束——缺钙不该把「今天想吃红烧肉」拦下来。
+     没有足够历史（<3 顿）时不动，免得上线头几天推荐被一两顿带偏。
+     打分用「加权满足度」而不是逐项相加再截断：缺得越狠权重越高，
+     但总分封顶 2.5，不许它盖过临期、库存这些更实在的理由 */
+  var nhit = [], nbonus = 0;
+  var gaps = nutriGapList();
+  if(gaps.length){
+    var cq = nuPer(comboNutri(combo).v), tot = 0, got = 0;
+    gaps.forEach(function(gp){
+      var base = nutriBase(gp.k);
+      var w = Math.max(0.1, 1 - gp.cover);       /* 缺得越狠，越值得为它调整 */
+      var fill = base > 0 ? Math.min(1, (cq[gp.k] || 0) / base) : 0;
+      tot += w;
+      got += w * fill;
+      /* 只补到一点（25% 以下）的不写进理由，那点量不值得说 */
+      if(fill >= 0.25) nhit.push(gp.name);
+    });
+    nbonus = tot > 0 ? Math.round(2.5 * got / tot * 10) / 10 : 0;
+    s += nbonus;
+  }
+
   return {
     ok: viol.length === 0, why: viol.join('、'), viol: viol,
     score:s, hand:hand, pots:pots,
     watch: slots.filter(function(x){ return x.fire === 'watch'; }).length,
-    missing: missing, expiring: expiring, gap: gap, taste: taste
+    missing: missing, expiring: expiring, gap: gap, taste: taste,
+    nutriHit: nhit, nutriBonus: nbonus
   };
 }
 
@@ -2517,7 +3061,12 @@ function whyLines(combo, ev){
   if(ev.hand <= state.settings.window - 5) out.push('动手只有 ' + ev.hand + ' 分钟，窗口还剩 ' + (state.settings.window - ev.hand) + ' 分钟');
   else out.push('动手 ' + ev.hand + ' 分钟，用在 ' + state.settings.window + ' 分钟窗口里刚好');
   if(redCountWeek() >= 2 && !slotsOf(combo).some(function(x){ return x.red; })) out.push('本周红肉已 ' + redCountWeek() + ' 次，今天排的是白肉/豆制品');
-  return out.slice(0, 3);
+  /* 营养缺口：只在真的有数据、真的缺的时候说，不然「补钙」会变成一句空话 */
+  var nh = (ev && ev.nutriHit) || [];
+  if(nh.length){
+    out.push('这几天' + nh.slice(0, 2).join('、') + '偏少，这顿能补上一些');
+  }
+  return out.slice(0, 4);
 }
 
 function morningPlan(combo){
@@ -2729,6 +3278,10 @@ function eat(){
   var rec = { date:todayStr(), p:c.protein?c.protein.id:null, f:c.fiber?c.fiber.id:null,
               c:c.carb?c.carb.id:null,
               name:slotsOf(c).map(function(x){ return x.n; }).join(' + ') };
+  /* 营养在记这一刻定下来，以后改成分表也不会把过去的日子改掉 */
+  var cn = comboNutri(c);
+  rec.nu = nutriRound(cn.v);
+  rec.nd = cn.nd.map(function(d){ return {n:d.n, e:d.e, p:d.p, fb:d.fb}; });
   if(extraIds.length) rec.x = extraIds;
   state.history.unshift(rec);
   save(); render(); toast('记下了，今晚的活在上面');
@@ -3276,6 +3829,20 @@ function viewToday(){
        '</div>';
   h += '<div class="foot">窗口 ' + win + ' 分钟，用掉 ' + ev.hand + '，剩 ' + Math.max(0, win - ev.hand) + ' 分钟冗余</div>';
 
+  /* 一句话营养，详细的在「记录」页。放这儿是为了让人知道这功能存在，
+     不是让首页变成体检报告 */
+  (function(){
+    var cn = comboNutri(c), per = nuPer(cn.v), hit = 0;
+    NUTRI_META.forEach(function(m){
+      if(m.bar && (per[m.k] || 0) >= nutriBase(m.k) * 0.8) hit++;
+    });
+    var head = nutriMouths() > 1
+      ? '整桌 ' + Math.round(cn.v.e) + ' kcal，每人 ' + Math.round(per.e) + ' kcal'
+      : '约 ' + Math.round(cn.v.e) + ' kcal';
+    h += '<div class="foot" style="margin-top:4px">' + head + ' · 蛋白 ' + nutriFmt('p', per.p) +
+         ' g · 12 项里 ' + hit + ' 项够 · 详见「记录」</div>';
+  })();
+
   /* 为什么 */
   h += '<div class="card" style="margin-top:12px"><div class="card-h"><b>' +
        (extras.length ? '为什么这么配' : '为什么是这三样') + '</b></div><div class="why">';
@@ -3615,6 +4182,10 @@ function viewLog(){
        '<div class="stat"><b>' + Object.keys(vegs).length + '</b><span>蔬菜种类</span></div>' +
        '</div>';
   h += '<div class="foot" style="margin-bottom:12px">红肉 ' + red + ' 次' + (red >= 3 ? ' · 偏多了，明天排豆制品' : ' · 结构正常') + '</div>';
+
+  /* 营养：先从「这一顿」看具体数字，再从「这阵子」看缺什么 */
+  h += nutriTodayHtml();
+  h += nutriWinHtml();
 
   h += '<div class="card"><div class="card-h"><b>最近做过</b><span>' + state.history.length + ' 条</span></div>';
   if(!hist.length) h += '<div class="empty">还没有记录。回今天点「就吃这个」。</div>';
@@ -4564,6 +5135,16 @@ document.addEventListener('click', function(e){
   else if(act === 'swapAll'){ swapAll(); }
   else if(act === 'eat'){ eat(); }
   else if(act === 'undoEat'){ undoTodaysEat(); }
+  else if(act === 'nutriWho'){
+    /* 均值 → 男 → 女 → 均值。参考量换了，进度条跟着重算 */
+    state.nutriWho = state.nutriWho === 'mix' ? 'm' : (state.nutriWho === 'm' ? 'f' : 'mix');
+    save(); render();
+  }
+  else if(act === 'nutriMouths'){
+    /* 1 → 2 → 3 人，绕回来。两口子吃就是 2，一个人吃改成 1 */
+    state.nutriMouths = nutriMouths() >= 3 ? 1 : nutriMouths() + 1;
+    save(); render();
+  }
   else if(act === 'libcat'){ ui.libCat = el.dataset.cat; render(); }
   else if(act === 'libQClear'){ ui.libQ = ''; render(); }
   else if(act === 'use'){
@@ -5065,6 +5646,7 @@ if(location.search.indexOf('debug') >= 0){
   var lines = [];
   lines.push('items=' + ITEMS.length + ' protein=' + pool('protein').length + ' fiber=' + pool('fiber').length +
              ' carb=' + pool('carb').length);
+  ensurePick();   /* ?debug=1 直接看推荐，不用手动点 */
   var all = enumerate(todayStr());
   lines.push('可行组合=' + all.length);
   lines.push('top5=' + all.slice(0,5).map(function(x){
@@ -5078,6 +5660,23 @@ if(location.search.indexOf('debug') >= 0){
   });
   lines.push('违规=' + bad);
   lines.push('今日=' + (state.today.pick ? state.today.pick.combo.protein.n : 'none'));
+  /* 营养口径自查：把今天这顿的关键项打出来，跟手感对一对 */
+  if(state.today.pick){
+    var cn = comboNutri(state.today.pick.combo), cnp = nuPer(cn.v);
+    lines.push('营养(每人)=' + NUTRI_META.filter(function(m){ return m.bar; }).map(function(m){
+      return m.n + ' ' + nutriFmt(m.k, cnp[m.k]) + '/' + nutriFmt(m.k, nutriBase(m.k));
+    }).join(' · '));
+    lines.push('分菜=' + cn.nd.map(function(d){
+      return d.n + ' ' + d.e + 'kcal/蛋白' + nutriFmt('p', d.p);
+    }).join(' | '));
+  }
+  /* 每道菜单独的营养，用来核分量估得离谱不离谱 */
+  lines.push('菜单营养=\n' + ITEMS.map(function(it){
+    var d = dishNutri(it);
+    return it.cat + ' ' + it.n + ' ' + Math.round(d.v.e) + 'kcal 蛋白' +
+           nutriFmt('p', d.v.p) + ' 纤维' + nutriFmt('fb', d.v.fb) + ' 钙' + Math.round(d.v.ca) +
+           (d.est ? ' (估' + d.est + ')' : '');
+  }).join('\n'));
   var pre = document.createElement('pre');
   pre.id = 'diag';
   pre.style.cssText = 'position:absolute;left:-9999px;font-size:11px';
@@ -7585,6 +8184,81 @@ if(location.search.indexOf('test') >= 0){
     return ok;
   })());
 
+  /* ---------- 营养分析 ---------- */
+  chk('营养：成分表按每 100 g 收录，几个基准数没抄错', (function(){
+    return NUTRI.spinach.ca === 66 && Math.abs(NUTRI.egg.p - 13.3) < 1e-9 &&
+           NUTRI.tofuFirm.ca === 105 && NUTRI.rice.e === 116 && NUTRI.nori.fe === 54.9;
+  })());
+
+  chk('营养：一个水煮蛋的估算落在合理区间', (function(){
+    var d = dishNutri(findItem('p01'));
+    return d.v.e > 60 && d.v.e < 120 && d.v.p > 5 && d.v.p < 8 && d.v.ca > 15 && d.v.ca < 40;
+  })());
+
+  chk('营养：单餐基准取一天参考量的三分之一', (function(){
+    return Math.abs(nutriBase('ca') - NUTRI_TGT[nutriWho()].ca / 3) < 1e-6 &&
+           Math.abs(nutriBase('ca') - 800 / 3) < 1e-6;
+  })());
+
+  chk('营养：按人头分摊会真的摊薄', (function(){
+    state.nutriMouths = 1; var a = nuPer({p:30}).p;
+    state.nutriMouths = 2; var b = nuPer({p:30}).p;
+    state.nutriMouths = 1;
+    return a === 30 && b === 15;
+  })());
+
+  chk('营养：记账时把这一顿的成分一起存下来', (function(){
+    var keep = state.history.slice();
+    state.history = [];
+    var c = {protein:findItem('p10'), fiber:findItem('f02'), carb:findItem('c01')};
+    state.today.pick = {combo:c, ev:evaluate(c, todayStr(), {force:true})};
+    state.today.eaten = null; state.today.consumed = null;
+    eat();
+    var r = state.history[0];
+    var ok = !!r && !!r.nu && r.nu.p > 10 && r.nu.ca > 50 && (r.nd || []).length === 3 &&
+             r.nd.every(function(x){ return typeof x.n === 'string' && x.n; });
+    undoTodaysEat();
+    var gone = state.history.length === 0;
+    state.history = keep;
+    state.today.pick = null;
+    return ok && gone;
+  })());
+
+  chk('营养：缺口真的能左右推荐——缺钙时豆腐比鸡蛋加分多', (function(){
+    var keep = state.history.slice();
+    var keepWho = state.nutriWho, keepM = state.nutriMouths;
+    state.nutriWho = 'mix'; state.nutriMouths = 1;
+    /* 四顿「只有钙明显不够」的饭：别的项都按基准九成给，只留一个缺口，
+       才能验证「缺什么就往什么上偏」，而不是十几项一起压上来 */
+    state.history = [1, 2, 3, 4].map(function(d){
+      return {date:dstr(-d), nu:{e:660, p:20, fat:20, cho:80, fb:8, ca:50, fe:5, zn:3.3,
+        va:250, vc:33, vd:3.3, b1:0.47, b2:0.47, fol:133, k:667, mg:110, na:667}};
+    });
+    var gaps = nutriGapList().map(function(g){ return g.k; });
+    var cT = {protein:findItem('p11'), fiber:findItem('f02'), carb:findItem('c01')};
+    var cD = {protein:findItem('p01'), fiber:findItem('f02'), carb:findItem('c01')};
+    var evT = evaluate(cT, todayStr(), {force:true});
+    var evD = evaluate(cD, todayStr(), {force:true});
+    state.history = keep; state.nutriWho = keepWho; state.nutriMouths = keepM;
+    return gaps.indexOf('ca') >= 0 && evT.nutriBonus > evD.nutriBonus && evT.nutriHit.length > 0;
+  })());
+
+  chk('营养：不满三顿时不给推荐加分（一两顿说明不了这阵子）', (function(){
+    var keep = state.history.slice();
+    state.history = [{date:dstr(-1), nu:{e:300, p:8, fat:6, cho:20, fb:1, ca:40, fe:1, zn:1,
+      va:50, vc:3, vd:0.2, b1:0.1, b2:0.1, fol:30, k:200, mg:20, na:400}}];
+    var c = {protein:findItem('p11'), fiber:findItem('f02'), carb:findItem('c01')};
+    var ev = evaluate(c, todayStr(), {force:true});
+    state.history = keep;
+    return ev.nutriBonus === 0 && ev.nutriHit.length === 0;
+  })());
+
+  chk('营养：老记录没存快照，也能按当时的菜现算', (function(){
+    var h = {date:dstr(-2), p:'p10', f:'f02', c:'c01', name:'老记录'};
+    var nu = histNutri(h);
+    return !!nu && nu.v.ca > 50 && nu.v.e > 100;
+  })());
+
   var pre2 = document.createElement('pre');
   pre2.id = 'diag2';
   pre2.textContent = T.join('\n');
@@ -7652,6 +8326,14 @@ else if(location.search.indexOf('cat=') >= 0){
   ui.tab = 'lib';
   ui.libCat = location.search.split('cat=')[1].split('&')[0] || 'all';
   render();
+}
+/* ?log=1：直接打开记录页，看营养图表用；平时也可以拿它当书签
+   ?log=1&y=800 再往下滚 800px，纯为截图核对版式 */
+else if(location.search.indexOf('log=1') >= 0){
+  ui.tab = 'log';
+  render();
+  var _y = parseInt((location.search.match(/[?&]y=(\d+)/) || [])[1], 10);
+  if(_y) window.scrollTo(0, _y);
 }
 else if(location.search.indexOf('pend=1') >= 0){
   ui.tab = 'lib';
