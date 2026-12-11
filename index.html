@@ -560,7 +560,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-11 10:20';
+var BUILD = '2026-12-11 10:48';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -901,11 +901,10 @@ var NUTRI_TGT = {
        b1:1.2,b2:1.2,fol:400,k:2000,mg:330,na:2000}
 };
 /* 早餐在一天里占的份额。这家的一天是两顿：早餐在家做，这个 app 记的就是它；
-   午餐在食堂，周末偶尔出去吃。两顿按四成 / 六成分，比三顿均分贴近实际饭量——
-   早餐 800 kcal 上下，午餐 1200 上下。
-   拿全天目标去比，进度条永远显示「才吃了三成」，看不出这顿本身配得齐不齐；
+   午餐在食堂，周末偶尔出去吃。两顿各一半——这家早餐吃得多，五成不算高估。
+   拿全天目标去比，进度条永远显示「才吃了一半」，看不出这顿本身配得齐不齐；
    按份额算，才看得出「早餐这顿有没有把该吃的吃够」 */
-var NUTRI_MEAL = 0.4;
+var NUTRI_MEAL = 0.5;
 var NUTRI_TGT_NAME = {mix:'成人均值', m:'男 · 2250 kcal', f:'女 · 1800 kcal'};
 
 /* 条形图里出现的 12 项 + 说明。vd 不进条形图：食物里本来就少，
@@ -1019,7 +1018,10 @@ function histNutri(h){
   return comboNutri(c);
 }
 
-/* 午餐补位。这个 app 记的是两个人的早餐，一天两顿，早餐约四成、午餐约六成。
+/* 午餐补位。这个 app 记的是两个人的早餐，一天两顿、各占一半。
+   注意：午餐**从不进账**——用户不记午餐，也不希望程序替他假设吃了什么。
+   这里只做一件事：拿这顿早餐的实际摄入，倒推「全天还差哪些」，
+   再翻成食堂/外食能点到的东西。不是「午餐被算成了多少」。
    上午十点排完菜，人马上要面对食堂（或周末出门吃），所以这里不说营养名，
    直接说「能打到/点到什么」。c = 食堂，o = 出去吃 */
 var LUNCH_PICK = {
@@ -1051,7 +1053,7 @@ function lunchGapList(){
   var need = [], mild = [], ok = [];
   NUTRI_META.forEach(function(m){
     if(!m.bar) return;
-    var day = nutriBase(m.k) / NUTRI_MEAL;      /* 全天目标：早餐基准 ÷ 四成 */
+    var day = nutriBase(m.k) / NUTRI_MEAL;      /* 全天目标：早餐基准 ÷ 五成 */
     if(!(day > 0)) return;
     var cov = Math.min(1.5, (per[m.k] || 0) / day);
     var th = (gap[m.k] != null) ? 0.6 : 0.35;
@@ -1175,7 +1177,7 @@ function nutriTodayHtml(){
   var pick = state.today.pick;
   var mth = nutriMouths();
   var h = '<div class="card"><div class="card-h"><b>这一顿的营养</b>' +
-          '<span>早餐 · 四成</span></div>';
+          '<span>早餐 · 五成</span></div>';
   if(!pick){
     return h + '<div class="empty">今天还没排菜，排好了这里就有数。</div></div>';
   }
@@ -1201,8 +1203,8 @@ function nutriTodayHtml(){
   if(cn.est) h += '<div class="nu-note">有 ' + cn.est + ' 样食材成分表里没有，按同类均值估的，会有偏差。</div>';
   h += '<div class="nu-note">成分按每 100 g 生重查表；一桌菜的用量按家常份量估，油盐按锅型补，再按 ' +
        mth + ' 人分摊。误差大约 ±20%，看趋势够用，别拿它当医嘱。' +
-       '参考量 ' + NUTRI_TGT[nutriWho()].e + ' kcal/天；一天两顿，早餐按四成算。' +
-       '这里记的都是早餐，午餐在食堂，没算进来。</div>';
+       '参考量 ' + NUTRI_TGT[nutriWho()].e + ' kcal/天；一天两顿各一半，早餐按五成算。' +
+       '这里记的都是早餐，午餐在食堂，没算进来、也不替你估。</div>';
   return h + '</div>';
 }
 function nutriWinHtml(){
@@ -1256,14 +1258,14 @@ function lunchHtml(){
 
   if(L.leftE <= 0){
     h += '<div class="nu-note">这顿已经吃满全天该吃的量了，午餐清爽点：多菜、少主食、别点炸的。</div>';
-  } else if(L.covE < 0.3){
-    h += '<div class="nu-note">午餐还有约 ' + L.leftE + ' kcal 的额度。这顿比早餐该有的四成少了不少，' +
+  } else if(L.covE < 0.35){
+    h += '<div class="nu-note">全天还差约 ' + L.leftE + ' kcal。这顿比早餐该有的五成少了不少，' +
          '别指望午餐一口气补回来：午餐正常吃，下午加杯酸奶或一份水果，晚上再补一点。</div>';
   } else if(L.leftE > 1200){
-    h += '<div class="nu-note">午餐还有约 ' + L.leftE + ' kcal 的额度。食堂一顿一般 900–1000 kcal，' +
-         '多出来的留给下午的水果和一杯酸奶，别硬塞。</div>';
+    h += '<div class="nu-note">全天还差约 ' + L.leftE + ' kcal，一顿食堂补不完，别硬塞：' +
+         '多出来的留给下午的水果、一杯酸奶，晚上还有点余地。</div>';
   } else {
-    h += '<div class="nu-note">午餐还有约 ' + L.leftE + ' kcal 的额度。</div>';
+    h += '<div class="nu-note">全天还差约 ' + L.leftE + ' kcal。</div>';
   }
 
   if(L.need.length){
@@ -1292,8 +1294,9 @@ function lunchHtml(){
   }
 
   h += '<div class="nu-note">' + (wk ? '出去吃的坑：' : '食堂的坑：') +
-       '汤和咸菜一碗就顶小半天钠；红烧、糖醋、干锅油糖都重，清炒、白灼、蒸更划算。' +
-       '这一顿只算早餐，午餐和加餐没有记进来，所以是按「早餐已经吃了这些」倒推的。</div>';
+       '汤和咸菜一碗就顶小半天钠；红烧、糖醋、干锅油糖都重，清炒、白灼、蒸更划算。</div>';
+  h += '<div class="nu-note">这里只算你点过「就吃这个」的早餐。午餐吃了什么我不知道，也没记——' +
+       '所以上面说的是「全天还差什么」，不是「你午餐吃了什么」。这块不会替你猜。</div>';
   return h + '</div>';
 }
 
@@ -8330,9 +8333,10 @@ if(location.search.indexOf('test') >= 0){
     return d.v.e > 60 && d.v.e < 120 && d.v.p > 5 && d.v.p < 8 && d.v.ca > 15 && d.v.ca < 40;
   })());
 
-  chk('营养：早餐基准取一天参考量的四成（一天两顿，不是三顿均分）', (function(){
-    return Math.abs(nutriBase('ca') - NUTRI_TGT[nutriWho()].ca * 0.4) < 1e-6 &&
-           Math.abs(nutriBase('ca') - 800 * 0.4) < 1e-6;
+  chk('营养：早餐基准取一天参考量的一半（两顿各一半，不是三顿均分）', (function(){
+    return NUTRI_MEAL === 0.5 &&
+           Math.abs(nutriBase('ca') - NUTRI_TGT[nutriWho()].ca * 0.5) < 1e-6 &&
+           Math.abs(nutriBase('ca') - 800 * 0.5) < 1e-6;
   })());
 
   chk('营养：默认按两个人的早餐算', (function(){
@@ -8370,6 +8374,19 @@ if(location.search.indexOf('test') >= 0){
              Math.abs(L.leftE + L.perE - L.dayE) <= 1;
     state.today.pick = keep;
     return ok;
+  })());
+
+  chk('营养：午餐卡只读不写，绝不替人记午餐', (function(){
+    var keep = state.today.pick;
+    var c = {protein:findItem('p09'), fiber:findItem('x01'), carb:findItem('c15')};
+    state.today.pick = {combo:c, ev:evaluate(c, todayStr(), {force:true})};
+    var h0 = JSON.stringify(state.history), e0 = JSON.stringify(state.today.eaten),
+        c0 = JSON.stringify(state.today.consumed);
+    lunchGapList(); lunchHtml();
+    var clean = JSON.stringify(state.history) === h0 && JSON.stringify(state.today.eaten) === e0 &&
+                JSON.stringify(state.today.consumed) === c0;
+    state.today.pick = keep;
+    return clean;
   })());
 
   chk('营养：午餐建议带食堂和外食两套说法，不重复同一道菜', (function(){
