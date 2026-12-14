@@ -560,7 +560,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-11 16:35';
+var BUILD = '2026-12-14 21:45';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -990,7 +990,7 @@ var __dishNu = {};
 function dishNutri(it){
   if(!it) return null;
   var needs = it.needs || [];
-  var ck = it.id + '|' + needs.join(',') + '|' + it.vessel;
+  var ck = it.id + '|' + needs.join(',') + '|' + it.vessel + '|' + JSON.stringify(it.nuAdd || 0);
   if(__dishNu[ck]) return __dishNu[ck];
   var v = nutriZero(), est = 0, grams = 0;
   needs.forEach(function(id){
@@ -1002,6 +1002,13 @@ function dishNutri(it){
   var oil = NUTRI_OIL[it.vessel] || NUTRI_OIL.none;
   if(oil[0]){ v.fat += oil[0]; v.e += oil[0] * 9; }
   if(oil[1]){ v.na += oil[1] * 393; }
+  /* 单菜修正：菜谱里写「3 个土豆」「泼一勺热油」「1.5 勺糖」这种，
+     按每道菜固定克数算一定偏低（锅巴土豆就只算到 101 kcal）。
+     nuAdd 是这道菜在各基准之外额外吃进去的量，只进营养，不进购物清单——
+     油盐糖本来就不该出现在「今天要买」里。 */
+  if(it.nuAdd && typeof it.nuAdd === 'object'){
+    NUTRI_KEYS.forEach(function(k){ v[k] += Number(it.nuAdd[k]) || 0; });
+  }
   var out = {v:v, est:est, grams:grams, n:needs.length};
   __dishNu[ck] = out;
   return out;
@@ -4516,7 +4523,7 @@ function mergePack(list, forceKeys, opts){
   /* 包里带的版本号：补全后的做法比库里新，才升级；你手动改过（my）的一律不动 */
   var verOf = function(x){ return Number(x && x.v) || 0; };
   var UPDF = ['n','cat','hand','wall','fire','vessel','staple','needs','taste',
-              'cuisine','lv','m','prep','title','author','src','wk','red','fiber','cap','note'];
+              'cuisine','lv','m','prep','title','author','src','wk','red','fiber','cap','note','nuAdd'];
   (list || []).forEach(function(src){
     if(!src || !src.n) return;
     /* 两个键都查：改了名字的认 key，手工粘来的（没有 key）认名字 */
@@ -8387,6 +8394,19 @@ if(location.search.indexOf('test') >= 0){
              Math.abs(L.leftE + L.perE - L.dayE) <= 1;
     state.today.pick = keep;
     return ok;
+  })());
+
+  chk('营养：单菜可带调料修正，油糖重的菜不再低得离谱', (function(){
+    var x = state.recipes.find(function(r){ return r.id === 'x14'; });
+    if(!x || !x.nuAdd) return false;
+    var e = comboNutri({carb:x}).v.e;
+    return e > 600 && e < 1100 && x.nuAdd.fat > 20 && x.nuAdd.e > 500;
+  })());
+
+  chk('营养：调料修正只进营养，不进购物清单', (function(){
+    var x = state.recipes.find(function(r){ return r.id === 'x14'; });
+    if(!x) return false;
+    return (x.needs || []).indexOf('oil') < 0 && (x.needs || []).indexOf('sugar') < 0;
   })());
 
   chk('营养：午餐卡只读不写，绝不替人记午餐', (function(){
