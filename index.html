@@ -467,7 +467,8 @@ var ING = {
   pancake:'手抓饼',
   cabbage:'包菜', yuChoy:'油菜', eggplant:'茄子', enoki:'金针菇', nori:'海苔', shiitakeFresh:'香菇',
   porkBelly:'五花肉', bacon:'培根', pasta:'意面',
-  rice:'米饭', luncheon:'午餐肉'
+  rice:'米饭', luncheon:'午餐肉',
+  shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜'
 };
 
 /* ============================================================
@@ -526,7 +527,10 @@ var SHELF = {
   enoki:{g:'菌菇',d:5,note:'拆袋冷藏 5 天，出水发黏就扔'},
   shiitakeFresh:{g:'菌菇',d:5,note:'纸袋冷藏 5 天，别用塑料袋闷'},
   porkBelly:{g:'肉类',d:2,note:'冷藏 2 天，超了切小块冷冻'},
-  bacon:{g:'肉类',d:5,note:'未开封按包装日期；开封 3 天内用完'}
+  bacon:{g:'肉类',d:5,note:'未开封按包装日期；开封 3 天内用完'},
+  shrimp:{g:'肉类',d:2,note:'冷藏 1–2 天，当天用；吃不完直接冷冻'},
+  shrimpPaste:{g:'肉类',d:2,note:'冷藏 2 天；未开封按包装冷冻，解冻后当天用完'},
+  napaCabbage:{g:'叶菜',d:10,note:'整颗冷藏两周，切开按 3 天'}
 };
 /* 分类不再写死。默认八类只是给的起点，你自己加、改名、删都行（存 state.groups）。
    原来那个「自定义」类废掉了——自己加的东西现在也有正经分类，
@@ -560,7 +564,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-14 21:45';
+var BUILD = '2026-12-16 18:22';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -761,6 +765,7 @@ var NUTRI = {
   luncheon:     [229,9.4,15.9,6.5,0,6,1.3,1.5,0,0,0,0.24,0.09,3,220,12,981],
   ham:          [190,16.0,12.0,3.0,0,8,1.5,1.8,0,0,0.1,0.30,0.10,2,250,15,1000],
   shrimp:       [93,18.6,0.8,2.8,0,62,1.5,1.5,15,0,0.1,0.01,0.07,5,215,43,165],
+  shrimpPaste:  [101,13.5,1.5,7.5,0,45,1.3,1.1,12,0,0.1,0.02,0.06,5,160,28,480],
   salmon:       [195,22.0,11.0,0,0,10,0.8,0.5,20,0,10,0.10,0.20,10,350,30,800],
   tuna:         [116,25.0,1.0,0,0,10,1.0,0.7,5,0,2,0.02,0.08,4,250,25,400],
 
@@ -773,6 +778,7 @@ var NUTRI = {
   chrysanthemum:[24,1.9,0.3,3.9,1.2,73,2.5,0.35,252,18,0,0.04,0.09,110,220,20,161],
   cilantro:     [31,1.8,0.4,6.2,1.2,101,2.9,0.45,193,48,0,0.04,0.14,49,272,33,48.5],
   cabbage:      [24,1.5,0.2,4.6,1.0,49,0.6,0.25,12,40,0,0.03,0.03,43,124,12,27.2],
+  napaCabbage:  [17,1.5,0.1,3.2,0.8,50,0.7,0.38,20,28,0,0.04,0.05,42,130,11,57.5],
   broccoli:     [36,4.1,0.6,4.3,1.6,67,1.0,0.78,100,51,0,0.09,0.13,116,293,21,18.8],
   tomato:       [20,0.9,0.2,4.0,1.2,10,0.4,0.13,46,19,0,0.03,0.03,22,163,9,5],
   cucumber:     [16,0.8,0.2,2.9,0.5,24,0.5,0.18,15,9,0,0.02,0.03,8,102,15,4.9],
@@ -842,9 +848,9 @@ var NUTRI_USE = {
   egg:50, milk:200, yogurt:100, yogurtGreek:100, cheese:20,
   tofuSoft:150, tofuFirm:120, chickpea:40,
   beef:100, pork:100, porkMince:80, porkBelly:100, chickenBreast:120, chickenThigh:120,
-  bacon:40, luncheon:50, ham:30, shrimp:100, salmon:80, tuna:80,
+  bacon:40, luncheon:50, ham:30, shrimp:100, shrimpPaste:120, salmon:80, tuna:80,
   spinach:150, waterSpinach:150, choySum:150, yuChoy:150, lettuce:100, chrysanthemum:150,
-  cilantro:10, cabbage:150, broccoli:150, tomato:150, cucumber:100, carrot:60,
+  cilantro:10, cabbage:150, napaCabbage:300, broccoli:150, tomato:150, cucumber:100, carrot:60,
   zucchini:150, greenPepper:80, eggplant:150, okra:120, pumpkin:150,
   mushroom:100, enoki:100, shiitakeFresh:80, shiitake:8, woodEar:30, nori:3,
   potato:120, sweetPotato:150, purpleSweetPotato:150, yam:100, corn:100, pea:80, onion:80,
@@ -1346,6 +1352,9 @@ var ING_ALIAS = {
   '豌豆':'pea','青豆':'pea','豌豆粒':'pea','豌豆米':'pea','鲜豌豆':'pea','甜豆':'pea',
   '嫩豆腐':'tofuSoft','内酯豆腐':'tofuSoft','老豆腐':'tofuFirm','北豆腐':'tofuFirm','豆腐':'tofuFirm',
   '包菜':'cabbage','卷心菜':'cabbage','圆白菜':'cabbage','洋白菜':'cabbage','甘蓝':'cabbage',
+  '白菜':'napaCabbage','大白菜':'napaCabbage','娃娃菜':'napaCabbage',
+  '虾':'shrimp','鲜虾':'shrimp','大虾':'shrimp','虾仁':'shrimp','海虾':'shrimp','基围虾':'shrimp','黑虎虾':'shrimp',
+  '虾滑':'shrimpPaste',
   '油菜':'yuChoy','上海青':'yuChoy','小油菜':'yuChoy','青菜':'yuChoy',
   '茄子':'eggplant','矮瓜':'eggplant','金针菇':'enoki','海苔':'nori','紫菜':'nori',
   '五花肉':'porkBelly','五花':'porkBelly','带皮五花':'porkBelly','培根':'bacon',
@@ -6071,7 +6080,7 @@ if(location.search.indexOf('test') >= 0){
       shelfIds.map(function(id){ return ingName(id) + SHELF[id].d; }).join(' '));
   chk('每样都写了储存条件', shelfIds.every(function(id){ return !!shelfNote(id); }));
   /* 结球类例外：整颗包菜冷藏两周是常识，不是把标准放宽 */
-  var LEAF_LONG = {cabbage:1};
+  var LEAF_LONG = {cabbage:1, napaCabbage:1};
   chk('叶菜都在 7 天内（整颗包菜两周）', shelfIds.filter(function(id){ return SHELF[id].g === '叶菜'; })
       .every(function(id){ return SHELF[id].d <= 7 || LEAF_LONG[id]; }));
   chk('根茎给足 3 周以上（玉米除外）', ['potato','sweetPotato','purpleSweetPotato','yam']
@@ -8438,6 +8447,38 @@ if(location.search.indexOf('test') >= 0){
     });
     state.today.pick = keep;
     return !dup && allC.length > 0 && allC.length === allO.length;
+  })());
+
+  chk('食材：虾、虾滑、白菜都进了食材库，有成分也有保质期', (function(){
+    return ingName('shrimp') === '虾' && ingName('shrimpPaste') === '虾滑' &&
+           ingName('napaCabbage') === '白菜' &&
+           !!NUTRI.shrimpPaste && !!NUTRI.napaCabbage &&
+           SHELF.shrimp.d === 2 && SHELF.shrimpPaste.g === '肉类' &&
+           SHELF.napaCabbage.g === '叶菜' &&
+           matchIng('虾滑') === 'shrimpPaste' && matchIng('鲜虾') === 'shrimp' &&
+           matchIng('娃娃菜') === 'napaCabbage';
+  })());
+
+  chk('新菜：5 道虾滑菜的作者和来源都对得上', (function(){
+    var want = {
+      x15:['林丫儿','106584517'], x16:['我家的小食堂','106785543'],
+      x17:['白豆蔻lady','106624616'], x18:['小陳爱美食','106725240'],
+      x19:['来碗鱼蛋','107121013']
+    };
+    return Object.keys(want).every(function(id){
+      var r = findItem(id);
+      return r && r.author === want[id][0] &&
+             (r.src || '').indexOf(want[id][1]) >= 0 &&
+             (r.needs || []).length > 0 &&
+             r.needs.every(function(n){ return !!ingName(n) && ingName(n) !== n; });
+    });
+  })());
+
+  chk('新菜：虾滑菜热量估算在合理区间', (function(){
+    var r = findItem('x18');
+    if(!r) return false;
+    var e = comboNutri({protein:r}).v.e;
+    return e > 150 && e < 700;
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
