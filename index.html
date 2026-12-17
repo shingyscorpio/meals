@@ -575,7 +575,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-17 09:15';
+var BUILD = '2026-12-17 09:28';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -665,6 +665,20 @@ if(state.today){
   state.today.locks = state.today.locks || {};
   if(state.today.date) state.days[state.today.date] = state.today;
 }
+/* 过去的日子只认当时留下的排菜：有 planAt（排菜时的自然日）且不晚于那天，或按记账还原的。
+   之前点「上一天」现排出来的假存档没有 planAt，清掉——不能把事后编的当成那天的记录。
+   今天/以后排的补记 planAt，等它们变成过去时才有据可查 */
+(function normalizeDayPlans(){
+  var td = todayStr();
+  if(!state.days || typeof state.days !== 'object') return;
+  Object.keys(state.days).forEach(function(ds){
+    var st = state.days[ds];
+    if(!st) return;
+    if(!(ds < td)){ if(st.pick && !st.planAt) st.planAt = td; return; }
+    if(st.fromHist || st.temp || st.eaten) return;
+    if(st.pick && !(st.planAt && st.planAt <= ds)) st.pick = null;
+  });
+})();
 /* 保质期覆盖表：老数据没这两个字段，补上。所有读保质期的地方都走 shelfDays() */
 state.shelf = state.shelf || {};
 state.shelfName = state.shelfName || {};
@@ -3357,6 +3371,17 @@ var ui = { tab:'today', libCat:'all', sheet:false, sheetType:'settings', editId:
   if(['today','fridge','lib','log'].indexOf(t) >= 0) ui.tab = t;
 })();
 
+function histOfDay(ds){
+  for(var i = 0; i < state.history.length; i++) if(state.history[i].date === ds) return state.history[i];
+  return null;
+}
+/* 把一条记账记录还原成一份菜的组合。菜谱后来被删掉的话，找不到的格子就留空 */
+function comboFromHist(h){
+  var c = {protein: h.p ? findItem(h.p) : null, fiber: h.f ? findItem(h.f) : null,
+           carb: h.c ? findItem(h.c) : null,
+           extra: (h.x || []).map(function(id){ return findItem(id); }).filter(Boolean)};
+  return (c.protein || c.fiber || c.carb || c.extra.length) ? c : null;
+}
 function ensurePick(){
   /* 钉子过期就松手：不是今天钉的，或者自动那天已经追上了（早上 9 点切到明天，
      10 点换菜时刻一到，明天就成了自动那天）——都回到跟随自动 */
@@ -3367,12 +3392,51 @@ function ensurePick(){
      换天只换「那一份」，不是把原来那天清空——原来那天还留在 days 里，切回去就在 */
   var d = curDay();
   if(state.today.date !== d) loadDay(d);
+  /* 过去的日子不能现排一份「给你排好了」冒充那天的记录：
+     有真存档就用存档；没存档但有那天「就吃这个」的记录就按记录还原；
+     两样都没有就留空，让首页老实显示「这天没有记录」 */
+  if(d < todayStr()){
+    /* 事后给过去那天补排的（planAt 晚于那天 / 没 planAt）不是当天记录，清掉别冒充 */
+    if(state.today.pick && !state.today.fromHist && !state.today.temp && !state.today.eaten &&
+       !(state.today.planAt && state.today.planAt <= d)){
+      state.today.pick = null;
+    }
+    if(!state.today.pick && !state.today.eaten){
+      var h = histOfDay(d);
+      var c = h ? comboFromHist(h) : null;
+      if(c){
+        state.today.pick = {combo:c, ev:evaluate(c, d, {force:true})};
+        state.today.eaten = true;
+        state.today.fromHist = 1;
+        save();
+      }
+    }
+    return state.today.pick;
+  }
   if(!state.today.pick){
     var r = recommend();
     state.today.pick = r ? {combo:r.combo, ev:r.ev} : null;
+    if(state.today.pick) state.today.planAt = todayStr();
     save();
+  } else if(!state.today.planAt){
+    state.today.planAt = todayStr();
   }
   return state.today.pick;
+}
+
+/* 给过去没记录的那天「临时排一顿」：用户自己点才排，且会标明是现在临时排的，不是当天记录 */
+function planPastDay(){
+  var d = curDay();
+  if(!(d < todayStr())) return;
+  var r = recommend();
+  if(!r){ toast('这天凑不出三样'); return; }
+  if(!state.days[d]) state.days[d] = freshToday(d);
+  state.today = state.days[d];
+  state.today.pick = {combo:r.combo, ev:r.ev};
+  state.today.temp = 1;
+  state.today.eaten = null;
+  state.today.planAt = todayStr();
+  save(); render();
 }
 
 /* 切到某一天（空/自动那天 = 松开钉子）。切过去看的就是那一天：排好的菜、
@@ -3564,6 +3628,8 @@ function eat(){
 
 /* 撤掉今天这次记账：还原库存、删掉今天的记录。不提示不渲染，供换餐复用 */
 function undoConsumed(){
+  /* 按历史记录还原的过去某天：当时扣了哪些库存没留底，不能撤，也不动那天的记录 */
+  if(state.today.fromHist && !state.today.consumed) return;
   var recDate = state.today.date || todayStr();
   (state.today.consumed || []).forEach(function(x){
     if(!x.qty) return;
@@ -4023,6 +4089,19 @@ function viewToday(){
   var h = '<div class="top"><div><div class="date">' + dateLabel(vd) + '</div><h1>' + dayTitle(vd) + '</h1></div>' +
           '<button class="iconbtn" data-act="sheet">☰</button></div>' + dayNavHtml();
   if(!pick){
+    /* 过去的日子没有存档也没有记账：不临时编一份假装是那天的记录 */
+    if(vd < todayStr()){
+      return h + '<div class="card">' +
+        '<div class="card-h"><b>这天没有记录</b></div>' +
+        '<div style="font-size:13px;color:#6B665B;line-height:1.75;margin-bottom:12px">' +
+          dateShort(vd) + '（' + weekdayName(vd) + '）没有存过排菜，也没有点过「就吃这个」，还原不出那天的菜。' +
+        '</div>' +
+        '<div style="font-size:12px;color:#8A8478;line-height:1.7;margin-bottom:12px">' +
+          '排菜记录从开始用「上一天 / 下一天」之后才会自动留档。' +
+        '</div>' +
+        '<button class="btn btn-ghost" data-act="planPast" style="font-size:13px">按那天临时排一顿（不是当天记录）</button>' +
+        '</div>';
+    }
     /* 一道菜都没有：新装的第一屏。别让人对着一句「今天没有可选的了」发呆 */
     if(!ITEMS.length){
       return h + '<div class="card">' +
@@ -4045,8 +4124,12 @@ function viewToday(){
 
   var c = pick.combo, ev = pick.ev;
   var win = state.settings.window;
+  var ro = !!state.today.fromHist;     /* 按历史记录还原的过去某天：只能看，不能改 */
+  var tmpPlan = !!state.today.temp && !state.today.eaten;   /* 给过去那天临时排的，不是当天记录 */
 
-  if(state.today.eaten){
+  if(ro){
+    h += '<div class="banner">这天点过「就吃这个」，下面按当天记录还原；当时的库存没留底，只能看不能改。</div>';
+  } else if(state.today.eaten){
     h += '<div class="banner">已记入历史，库存也扣掉了。<button data-act="undoEat">改主意</button></div>';
   }
 
@@ -4054,7 +4137,14 @@ function viewToday(){
      灵感挪到菜谱页，见 viewLib() 里那条窄带 */
 
   h += '<div class="card">';
-  h += '<div class="card-h"><span>' + wd + '给你排好了</span><b>' + ev.hand + '′ 动手</b></div>';
+  h += '<div class="card-h"><span>' +
+       (ro ? wd + '记的这顿' : tmpPlan ? '给' + wd + '临时排的' : wd + '给你排好了') +
+       '</span><b>' + ev.hand + '′ 动手</b></div>';
+  if(tmpPlan){
+    h += '<div class="pendbar" style="cursor:default">' +
+         '这不是 ' + dateShort(vd) + ' 那天的记录，是现在按菜谱新排的。' +
+         '<br>点下面的「就吃这个」才会记成那天的账。</div>';
+  }
   h += '<div class="hint" style="margin:-3px 0 9px">' + wkHint() + '</div>';
 
   /* 自己硬点进来的那道菜：提醒还在，但不拦。不说清楚的话，
@@ -4077,8 +4167,8 @@ function viewToday(){
     if(!it){
       h += '<div class="slotrow"><div class="slot">' + sd.label + '</div>' +
            '<div class="slotbody"><div class="nm" style="color:#A9A398">这道自带纤维，这格留空</div>' +
-           '<div class="mt">想加也可以</div></div>' +
-           '<button class="swapbtn" data-act="addslot" data-cat="' + sd.k + '">加</button></div>';
+           (ro ? '' : '<div class="mt">想加也可以</div>') + '</div>' +
+           (ro ? '' : '<button class="swapbtn" data-act="addslot" data-cat="' + sd.k + '">加</button>') + '</div>';
       return;
     }
     var meta = (it.wall !== it.hand ? it.hand + '′动手 · ' + it.wall + '′全程' : it.wall + '′') +
@@ -4089,11 +4179,11 @@ function viewToday(){
       var iv = invOf(id);
       return iv && daysBetween(todayStr(), iv.exp) <= 2;
     });
-    if(expSoon) meta += ' · <span style="color:#B0453A">库存临期</span>';
+    if(expSoon && !ro) meta += ' · <span style="color:#B0453A">库存临期</span>';
     h += '<div class="slotrow"><div class="slot">' + sd.label + '</div>' +
          '<div class="slotbody"><div class="nm">' + esc(it.n) + '</div>' +
          '<div class="mt">' + meta + '</div></div>' +
-         '<button class="swapbtn" data-act="swap" data-cat="' + sd.k + '">换</button></div>';
+         (ro ? '' : '<button class="swapbtn" data-act="swap" data-cat="' + sd.k + '">换</button>') + '</div>';
   });
 
   /* 你自己多加的菜：跟主菜一起算时间、算锅，只是不占三类的位置 */
@@ -4106,14 +4196,16 @@ function viewToday(){
     h += '<div class="slotrow"><div class="slot">' + (CAT_NAME[it.cat] || '加') + '</div>' +
          '<div class="slotbody"><div class="nm">' + esc(it.n) + '</div>' +
          '<div class="mt">' + meta + '</div></div>' +
-         '<button class="swapbtn" data-act="unextra" data-id="' + it.id + '">撤</button></div>';
+         (ro ? '' : '<button class="swapbtn" data-act="unextra" data-id="' + it.id + '">撤</button>') + '</div>';
   });
-  h += '<div class="slotrow" style="border-top:1px dashed #F0ECE3">' +
-       '<div class="slot">＋</div>' +
-       '<div class="slotbody"><div class="nm" style="color:#3C6B4F;font-size:12.5px">' +
-       (extras.length ? '还想再加一道？' : '想多吃一道就加，不限于三样') + '</div>' +
-       '<div class="mt">多加的会算进动手分钟和要洗的锅</div></div>' +
-       '<button class="swapbtn" data-act="addmore">加</button></div>';
+  if(!ro){
+    h += '<div class="slotrow" style="border-top:1px dashed #F0ECE3">' +
+         '<div class="slot">＋</div>' +
+         '<div class="slotbody"><div class="nm" style="color:#3C6B4F;font-size:12.5px">' +
+         (extras.length ? '还想再加一道？' : '想多吃一道就加，不限于三样') + '</div>' +
+         '<div class="mt">多加的会算进动手分钟和要洗的锅</div></div>' +
+         '<button class="swapbtn" data-act="addmore">加</button></div>';
+  }
 
   h += '</div>';
 
@@ -4157,24 +4249,26 @@ function viewToday(){
   }
   h += '</div>';
 
-  /* 前一晚 */
-  var preps = prepList(c);
-  var pmin = preps.reduce(function(a,x){ return a + x.min; }, 0);
-  h += '<div class="card"><div class="card-h"><b>今晚</b><span>共 ' + pmin + ' 分钟 · 只择不洗</span></div>';
-  if(!preps.length) h += '<div class="empty">今晚不用准备，早上直接做。</div>';
-  else {
-    h += '<ul class="prep">';
-    preps.forEach(function(p){
-      /* 这行是「为哪道菜干的活」，缺了它「掰小朵装袋」就不知道是哪颗菜 */
-      var who = (p.from && p.from.length) ? p.from.join('、') : '';
-      h += '<li><span class="pm">' + (p.min ? p.min + '′' : '—') + '</span><span class="pt">' + rich(p.text) +
-           '<span class="ph">' + (who ? '<i class="pf">' + esc(who) + '</i>' : '') +
-           (p.ph ? esc(p.ph) : '') + '</span></span></li>';
-    });
-    h += '</ul>';
-    h += '<div style="font-size:11.5px;color:#A9A398;margin-top:8px">含煮、泡这类不用站着的等待时间</div>';
+  /* 前一晚：过去还原的那天不再布置「今晚干嘛」 */
+  if(!ro){
+    var preps = prepList(c);
+    var pmin = preps.reduce(function(a,x){ return a + x.min; }, 0);
+    h += '<div class="card"><div class="card-h"><b>今晚</b><span>共 ' + pmin + ' 分钟 · 只择不洗</span></div>';
+    if(!preps.length) h += '<div class="empty">今晚不用准备，早上直接做。</div>';
+    else {
+      h += '<ul class="prep">';
+      preps.forEach(function(p){
+        /* 这行是「为哪道菜干的活」，缺了它「掰小朵装袋」就不知道是哪颗菜 */
+        var who = (p.from && p.from.length) ? p.from.join('、') : '';
+        h += '<li><span class="pm">' + (p.min ? p.min + '′' : '—') + '</span><span class="pt">' + rich(p.text) +
+             '<span class="ph">' + (who ? '<i class="pf">' + esc(who) + '</i>' : '') +
+             (p.ph ? esc(p.ph) : '') + '</span></span></li>';
+      });
+      h += '</ul>';
+      h += '<div style="font-size:11.5px;color:#A9A398;margin-top:8px">含煮、泡这类不用站着的等待时间</div>';
+    }
+    h += '</div>';
   }
-  h += '</div>';
 
   /* 早上 */
   h += '<div class="card"><div class="card-h"><b>早上怎么做</b><span>' + ev.hand + ' 分钟</span></div>';
@@ -4192,32 +4286,34 @@ function viewToday(){
   });
   h += '</div></div>';
 
-  /* 采购：买回来点一下就进库存，不用再去冰箱页手输 */
-  var miss = missingOf(c);
-  h += '<div class="card"><div class="card-h"><b>' + wd + '要买</b><span>' + (miss.length ? miss.length + ' 样' : '都齐了') + '</span></div>';
-  if(!miss.length) h += '<div class="empty">冰箱里都有，不用买。</div>';
-  else {
-    h += '<div class="buywrap">';
-    miss.forEach(function(id){
-      var fresh = (SHELF[id] || {}).fresh;
-      h += '<button class="buy' + (fresh ? ' fresh' : '') + '" data-act="buyAdd" data-id="' + id + '">' +
-           esc(ingName(id)) + (fresh ? ' · 当天买' : '') + '<i>＋</i></button>';
-    });
+  /* 采购：买回来点一下就进库存，不用再去冰箱页手输。过去还原的那天不用买，跳过 */
+  if(!ro){
+    var miss = missingOf(c);
+    h += '<div class="card"><div class="card-h"><b>' + wd + '要买</b><span>' + (miss.length ? miss.length + ' 样' : '都齐了') + '</span></div>';
+    if(!miss.length) h += '<div class="empty">冰箱里都有，不用买。</div>';
+    else {
+      h += '<div class="buywrap">';
+      miss.forEach(function(id){
+        var fresh = (SHELF[id] || {}).fresh;
+        h += '<button class="buy' + (fresh ? ' fresh' : '') + '" data-act="buyAdd" data-id="' + id + '">' +
+             esc(ingName(id)) + (fresh ? ' · 当天买' : '') + '<i>＋</i></button>';
+      });
+      h += '</div>';
+      h += '<div style="font-size:11.5px;color:#A9A398;margin-top:9px">买回来点一下，直接进冰箱，按默认保质期算好到期日。蛋奶、坚果、杂粮这类常备品不列。</div>';
+    }
     h += '</div>';
-    h += '<div style="font-size:11.5px;color:#A9A398;margin-top:9px">买回来点一下，直接进冰箱，按默认保质期算好到期日。蛋奶、坚果、杂粮这类常备品不列。</div>';
-  }
-  h += '</div>';
 
-  /* 操作 */
-  h += '<div class="actions">' +
-       '<button class="btn btn-ghost" data-act="swapAll">整餐换</button>' +
-       '<button class="btn btn-primary" data-act="eat">' + (state.today.eaten ? '再记一次' : '就吃这个') + '</button>' +
-       '</div>';
+    /* 操作 */
+    h += '<div class="actions">' +
+         '<button class="btn btn-ghost" data-act="swapAll">整餐换</button>' +
+         '<button class="btn btn-primary" data-act="eat">' + (state.today.eaten ? '再记一次' : '就吃这个') + '</button>' +
+         '</div>';
 
-  /* 看的不是自然日时说明白：点「就吃这个」记到哪天的账上（免得以为只能记今天） */
-  if(state.today.date && state.today.date !== todayStr()){
-    h += '<div class="foot" style="margin-top:8px">点「' + (state.today.eaten ? '再记一次' : '就吃这个') +
-         '」会记到 ' + dateShort(state.today.date) + '（' + weekdayName(state.today.date) + '）那顿</div>';
+    /* 看的不是自然日时说明白：点「就吃这个」记到哪天的账上（免得以为只能记今天） */
+    if(state.today.date && state.today.date !== todayStr()){
+      h += '<div class="foot" style="margin-top:8px">点「' + (state.today.eaten ? '再记一次' : '就吃这个') +
+           '」会记到 ' + dateShort(state.today.date) + '（' + weekdayName(state.today.date) + '）那顿</div>';
+    }
   }
 
   h += '<div class="foot" style="margin-top:14px">数据存在本机浏览器 · 运行时不调用大模型</div>';
@@ -5449,6 +5545,7 @@ document.addEventListener('click', function(e){
   else if(act === 'dayPrev'){ shiftDay(-1); }
   else if(act === 'dayNext'){ shiftDay(1); }
   else if(act === 'dayAuto'){ setViewDay(mealDate()); }
+  else if(act === 'planPast'){ planPastDay(); }
   else if(act === 'nutriWho'){
     /* 均值 → 男 → 女 → 均值。参考量换了，进度条跟着重算 */
     state.nutriWho = state.nutriWho === 'mix' ? 'm' : (state.nutriWho === 'm' ? 'f' : 'mix');
@@ -8804,6 +8901,70 @@ if(location.search.indexOf('test') >= 0){
     setViewDay(mealDate());
     restoreDays(s);
     return hasBtns && backBtn;
+  })());
+
+  chk('切天：过去没存档也没记账的那天不现编，老实显示没有记录；点了才临时排', (function(){
+    var s = snapDays();
+    state.settings.window = 15; state.history = []; state.inventory = [];
+    state.days = {}; state.viewDate = todayStr(); state.viewOn = todayStr(); resetToday(); ensurePick();
+    var y = dstr(-1);
+    setViewDay(y);
+    var okNo = !state.today.pick && state.today.date === y &&
+               viewToday().indexOf('这天没有记录') >= 0 && viewToday().indexOf('data-act="planPast"') >= 0;
+    planPastDay();
+    var hT = viewToday();
+    var okTmp = !!state.today.pick && state.today.temp === 1 &&
+                hT.indexOf('临时排的') >= 0 && hT.indexOf('不是 ' + dateShort(y) + ' 那天的记录') >= 0;
+    restoreDays(s);
+    return okNo && okTmp;
+  })());
+
+  chk('切天：过去那天点过「就吃这个」的按当天记录还原，只读、不动历史和库存', (function(){
+    var s = snapDays();
+    state.settings.window = 15; state.inventory = [];
+    state.days = {};
+    var y = dstr(-1);
+    state.history = [{date:y, p:'p10', f:'f02', c:'c01', name:'昨天记的'}];
+    state.viewDate = todayStr(); state.viewOn = todayStr(); resetToday(); ensurePick();
+    setViewDay(y);
+    var combo = state.today.pick && state.today.pick.combo;
+    var okPick = !!combo && combo.protein && combo.protein.id === 'p10' &&
+                 combo.fiber && combo.fiber.id === 'f02' && combo.carb && combo.carb.id === 'c01' &&
+                 state.today.eaten === true && state.today.fromHist === 1 && state.today.consumed == null;
+    var hh = viewToday();
+    var okRo = hh.indexOf('按当天记录还原') >= 0 && hh.indexOf('data-act="swap"') < 0 &&
+               hh.indexOf('data-act="eat"') < 0 && hh.indexOf('data-act="swapAll"') < 0 &&
+               hh.indexOf('data-act="planPast"') < 0;
+    undoConsumed();
+    var okKeep = state.history.length === 1;
+    restoreDays(s);
+    return okPick && okRo && okKeep;
+  })());
+
+  chk('切天：过去日子只认当时排的存档，事后补排的现排不算数', (function(){
+    var s = snapDays();
+    state.settings.window = 15; state.history = []; state.inventory = [];
+    state.days = {}; state.viewDate = todayStr(); state.viewOn = todayStr(); resetToday(); ensurePick();
+    var y = dstr(-1);
+    var c = {protein:findItem('p10'), fiber:findItem('f02'), carb:findItem('c01')};
+    /* 事后补排的假存档：planAt 是今天，晚于昨天 */
+    state.days[y] = freshToday(y);
+    state.days[y].pick = {combo:c, ev:evaluate(c, y, {force:true})};
+    state.days[y].planAt = todayStr();
+    setViewDay(y);
+    var fakeGone = !state.today.pick && viewToday().indexOf('这天没有记录') >= 0;
+    /* 那天当时排的真存档：planAt 就是那天 */
+    state.days[y] = freshToday(y);
+    state.days[y].pick = {combo:c, ev:evaluate(c, y, {force:true})};
+    state.days[y].planAt = y;
+    state.today = state.days[y];
+    state.today.pick = state.days[y].pick;
+    ensurePick();
+    var hS = viewToday();
+    var okSaved = !!state.today.pick && !state.today.fromHist && hS.indexOf('给你排好了') >= 0 &&
+                  hS.indexOf('data-act="eat"') >= 0;
+    restoreDays(s);
+    return fakeGone && okSaved;
   })());
 
   var pre2 = document.createElement('pre');
