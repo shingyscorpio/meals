@@ -575,7 +575,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-17 09:28';
+var BUILD = '2026-12-17 12:38';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -8727,6 +8727,17 @@ if(location.search.indexOf('test') >= 0){
     if(!r) return false;
     var e = comboNutri({protein:r}).v.e;
     return e > 150 && e < 700;
+  })());
+
+  chk('新菜：酸辣娃娃菜极简版的作者、来源、用料对得上，热量在合理区间', (function(){
+    var r = findItem('x20');
+    if(!r) return false;
+    var ok = r.n === '酸辣娃娃菜极简版' && r.author === '善恶都是七爺' &&
+             (r.src || '').indexOf('104766057') >= 0 &&
+             (r.needs || []).indexOf('napaCabbage') >= 0 &&
+             !!NUTRI.napaCabbage && ingName('napaCabbage') === '白菜';
+    var e = comboNutri({protein:r}).v.e;
+    return ok && e > 60 && e < 500;
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
