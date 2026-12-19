@@ -479,7 +479,7 @@ var ING = {
   cabbage:'包菜', yuChoy:'油菜', eggplant:'茄子', enoki:'金针菇', nori:'海苔', shiitakeFresh:'香菇',
   porkBelly:'五花肉', bacon:'培根', pasta:'意面',
   rice:'米饭', luncheon:'午餐肉',
-  shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜'
+  shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜', winterMelon:'冬瓜', kingOyster:'杏鲍菇'
 };
 
 /* ============================================================
@@ -541,7 +541,9 @@ var SHELF = {
   bacon:{g:'肉类',d:5,note:'未开封按包装日期；开封 3 天内用完'},
   shrimp:{g:'肉类',d:2,note:'冷藏 1–2 天，当天用；吃不完直接冷冻'},
   shrimpPaste:{g:'肉类',d:2,note:'冷藏 2 天；未开封按包装冷冻，解冻后当天用完'},
-  napaCabbage:{g:'叶菜',d:10,note:'整颗冷藏两周，切开按 3 天'}
+  napaCabbage:{g:'叶菜',d:10,note:'整颗冷藏两周，切开按 3 天'},
+  winterMelon:{g:'果菜',d:5,note:'切块包好冷藏 3–5 天，切口发黏就扔'},
+  kingOyster:{g:'菌菇',d:5,note:'纸袋冷藏 5 天，出水发黏就扔'}
 };
 /* 分类不再写死。默认八类只是给的起点，你自己加、改名、删都行（存 state.groups）。
    原来那个「自定义」类废掉了——自己加的东西现在也有正经分类，
@@ -575,7 +577,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-17 12:38';
+var BUILD = '2026-12-19 09:56';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -884,8 +886,10 @@ var NUTRI = {
   eggplant:     [23,1.1,0.2,4.9,1.3,24,0.5,0.23,8,5,0,0.03,0.03,14,142,13,5.4],
   okra:         [25,1.9,0.2,4.9,3.2,45,0.5,0.3,35,10,0,0.05,0.06,60,95,30,3],
   pumpkin:      [23,0.7,0.1,5.3,1.8,16,0.4,0.14,74,8,0,0.03,0.04,10,145,8,0.8],
+  winterMelon:  [11,0.4,0.2,2.6,0.7,19,0.2,0.07,13,18,0,0.01,0.01,26,78,8,1.8],
   mushroom:     [20,2.7,0.1,4.1,2.1,6,1.2,0.92,0,2,0.2,0.08,0.35,17,312,9,8.3],
   enoki:        [32,2.4,0.4,6.0,2.7,2,1.4,0.39,5,2,0.2,0.15,0.19,21,195,17,4.3],
+  kingOyster:   [31,1.3,0.1,8.3,2.1,6,0.4,0.39,0,3,0.2,0.06,0.12,20,290,12,6],
   shiitakeFresh:[26,2.2,0.3,5.2,3.3,2,0.3,0.66,0,1,0.4,0.08,0.08,30,20,11,1.4],
   shiitake:     [274,20.0,1.2,61.7,31.6,83,10.5,8.57,0,5,3.0,0.19,1.26,163,464,147,11.2],
   woodEar:      [27,1.5,0.2,6.0,2.6,34,5.5,0.53,3,1,0,0.01,0.05,8,52,15,8.5],
@@ -946,9 +950,9 @@ var NUTRI_USE = {
   beef:100, pork:100, porkMince:80, porkBelly:100, chickenBreast:120, chickenThigh:120,
   bacon:40, luncheon:50, ham:30, shrimp:100, shrimpPaste:120, salmon:80, tuna:80,
   spinach:150, waterSpinach:150, choySum:150, yuChoy:150, lettuce:100, chrysanthemum:150,
-  cilantro:10, cabbage:150, napaCabbage:300, broccoli:150, tomato:150, cucumber:100, carrot:60,
+  cilantro:10, cabbage:150, napaCabbage:300, winterMelon:300, broccoli:150, tomato:150, cucumber:100, carrot:60,
   zucchini:150, greenPepper:80, eggplant:150, okra:120, pumpkin:150,
-  mushroom:100, enoki:100, shiitakeFresh:80, shiitake:8, woodEar:30, nori:3,
+  mushroom:100, enoki:100, kingOyster:200, shiitakeFresh:80, shiitake:8, woodEar:30, nori:3,
   potato:120, sweetPotato:150, purpleSweetPotato:150, yam:100, corn:100, pea:80, onion:80,
   rice:150, mixedGrain:80, oats:40, bread:60, bagel:80, wrap:70, mantou:80,
   pasta:80, soba:80, quinoa:60, wonton:150, pancake:100,
@@ -1450,6 +1454,7 @@ var ING_ALIAS = {
   '嫩豆腐':'tofuSoft','内酯豆腐':'tofuSoft','老豆腐':'tofuFirm','北豆腐':'tofuFirm','豆腐':'tofuFirm',
   '包菜':'cabbage','卷心菜':'cabbage','圆白菜':'cabbage','洋白菜':'cabbage','甘蓝':'cabbage',
   '白菜':'napaCabbage','大白菜':'napaCabbage','娃娃菜':'napaCabbage',
+  '冬瓜':'winterMelon','杏鲍菇':'kingOyster',
   '虾':'shrimp','鲜虾':'shrimp','大虾':'shrimp','虾仁':'shrimp','海虾':'shrimp','基围虾':'shrimp','黑虎虾':'shrimp',
   '虾滑':'shrimpPaste',
   '油菜':'yuChoy','上海青':'yuChoy','小油菜':'yuChoy','青菜':'yuChoy',
@@ -8738,6 +8743,37 @@ if(location.search.indexOf('test') >= 0){
              !!NUTRI.napaCabbage && ingName('napaCabbage') === '白菜';
     var e = comboNutri({protein:r}).v.e;
     return ok && e > 60 && e < 500;
+  })());
+
+  chk('食材：冬瓜、杏鲍菇都进了食材库，有成分也有保质期', (function(){
+    return ingName('winterMelon') === '冬瓜' && ingName('kingOyster') === '杏鲍菇' &&
+           !!NUTRI.winterMelon && !!NUTRI.kingOyster &&
+           SHELF.winterMelon.g === '果菜' && SHELF.winterMelon.d === 5 &&
+           SHELF.kingOyster.g === '菌菇' && SHELF.kingOyster.d === 5 &&
+           matchIng('冬瓜') === 'winterMelon' && matchIng('杏鲍菇') === 'kingOyster';
+  })());
+
+  chk('新菜：4 道冬瓜/杏鲍菇菜的作者和来源都对得上', (function(){
+    var want = {
+      x21:['Anne烟火间','105840941'], x22:['吃喝玩乐MISSJ','106889995'],
+      x23:['硕_mgdt','104653595'], x24:['陈雪儿吖','105971907']
+    };
+    return Object.keys(want).every(function(id){
+      var r = findItem(id);
+      return r && r.author === want[id][0] &&
+             (r.src || '').indexOf(want[id][1]) >= 0 &&
+             (r.needs || []).length > 0 &&
+             r.needs.every(function(n){ return !!ingName(n) && ingName(n) !== n; });
+    });
+  })());
+
+  chk('新菜：4 道冬瓜/杏鲍菇菜热量估算在合理区间', (function(){
+    return ['x21','x22','x23','x24'].every(function(id){
+      var r = findItem(id);
+      if(!r) return false;
+      var e = comboNutri({protein:r}).v.e;
+      return e > 50 && e < 500;
+    });
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
