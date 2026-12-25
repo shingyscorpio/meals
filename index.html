@@ -577,7 +577,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-25 23:11';
+var BUILD = '2026-12-25 23:55';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -3503,7 +3503,10 @@ function pickFromLib(it){
   /* 先在副本上试，通过了再落地。原来是直接改 state.today.pick.combo：
      校验失败只弹个 toast，界面就停在一份违背硬约束的餐上，skipped 也被污染，
      显示的动手分钟还是旧值——三处数据互相矛盾 */
-  var c = {protein:c0.protein, fiber:c0.fiber, carb:c0.carb};
+  /* 自己多加的菜要留住：去菜谱页换主菜，不管换的是不是同一类，都不该把 extra 清掉。
+     万一这道已经在 extra 里，先从 extra 拿掉，免得同一道菜出现两回 */
+  var c = {protein:c0.protein, fiber:c0.fiber, carb:c0.carb,
+           extra:(c0.extra || []).filter(function(x){ return x.id !== it.id; })};
   c[cat] = it;
   if(cat === 'protein' && it.fiber){ c.fiber = null; }
 
@@ -4556,6 +4559,7 @@ function useItUp(id){
   if(!cands.length){ toast('没有用到 ' + (ingName(id)) + ' 的菜'); return; }
   var savedLocks = JSON.parse(JSON.stringify(state.today.locks || {}));
   var savedSkip = (state.today.skipped || []).slice();
+  var keepExtra = (state.today.pick && state.today.pick.combo.extra || []).slice();
   for(var i = 0; i < cands.length; i++){
     var it = cands[i];
     state.today.locks = {};
@@ -4563,7 +4567,15 @@ function useItUp(id){
     state.today.skipped = savedSkip.filter(function(x){ return x !== it.id; });
     var list = enumerate(curDay());
     if(list.length){
-      state.today.pick = {combo:list[0].combo, ev:list[0].ev};
+      var c = list[0].combo;
+      /* 把临期食材排进今天只是换主菜，自己多加的菜照样留住 */
+      c.extra = keepExtra.filter(function(x){
+        return !slotsOf(c).some(function(s){ return s && s.id === x.id; });
+      });
+      var ev = evaluate(c, curDay(), {force:true});
+      if(state.today.eaten) undoConsumed();
+      state.today.pick = {combo:c, ev:ev};
+      if(!ev.ok) state.today.pick.forced = 1;
       state.today.eaten = null;
       save();
       ui.tab = 'today';
@@ -8790,6 +8802,66 @@ if(location.search.indexOf('test') >= 0){
     if(!r) return false;
     var e = comboNutri({protein:r}).v.e;
     return e > 50 && e < 400;
+  })());
+
+  chk('多加一道：去菜谱换同类主菜，多加的菜还在', (function(){
+    BASE(30);
+    addExtra(findItem('f06'));
+    pickFromLib(findItem('f07'));
+    if(ui.sheetType === 'clash') clashConfirm();
+    var ex = (state.today.pick.combo.extra || []).map(function(x){ return x.id; });
+    var ok = state.today.pick.combo.fiber.id === 'f07' &&
+             ex.length === 1 && ex[0] === 'f06' &&
+             slotsOf(state.today.pick.combo).length === 4;
+    state.today.locks = {}; state.today.skipped = []; DONE();
+    return ok;
+  })());
+
+  chk('多加一道：去菜谱换异类主菜，多加的菜还在', (function(){
+    BASE(30);
+    addExtra(findItem('f06'));
+    pickFromLib(findItem('p01'));
+    if(ui.sheetType === 'clash') clashConfirm();
+    var ex = (state.today.pick.combo.extra || []).map(function(x){ return x.id; });
+    var ok = state.today.pick.combo.protein.id === 'p01' &&
+             ex.length === 1 && ex[0] === 'f06' &&
+             slotsOf(state.today.pick.combo).length === 4;
+    state.today.locks = {}; state.today.skipped = []; DONE();
+    return ok;
+  })());
+
+  chk('多加一道：换的那道本来就在 extra 里，不会重复出现', (function(){
+    BASE(30);
+    addExtra(findItem('f06'));
+    pickFromLib(findItem('f06'));
+    if(ui.sheetType === 'clash') clashConfirm();
+    var all = slotsOf(state.today.pick.combo).map(function(x){ return x.id; });
+    var ok = all.filter(function(id){ return id === 'f06'; }).length === 1 &&
+             state.today.pick.combo.fiber.id === 'f06' &&
+             !(state.today.pick.combo.extra || []).length;
+    state.today.locks = {}; state.today.skipped = []; DONE();
+    return ok;
+  })());
+
+  chk('多加一道：冰箱「排进今天」也不会清掉', (function(){
+    BASE(30);
+    addExtra(findItem('f06'));
+    useItUp('spinach');
+    var ex = (state.today.pick.combo.extra || []).map(function(x){ return x.id; });
+    var ok = ex.length === 1 && ex[0] === 'f06' &&
+             slotsOf(state.today.pick.combo).some(function(x){ return (x.needs || []).indexOf('spinach') >= 0; });
+    state.today.locks = {}; state.today.skipped = []; DONE();
+    return ok;
+  })());
+
+  chk('多加一道：装菜谱包不会清掉', (function(){
+    BASE(30);
+    addExtra(findItem('f06'));
+    mergePack([{n:'凉拌菠菜', v:1}], null, null);
+    var ex = (state.today.pick.combo.extra || []).map(function(x){ return x.id; });
+    var ok = ex.length === 1 && ex[0] === 'f06';
+    DONE();
+    return ok;
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
