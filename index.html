@@ -577,7 +577,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-19 09:56';
+var BUILD = '2026-12-25 23:11';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -8774,6 +8774,22 @@ if(location.search.indexOf('test') >= 0){
       var e = comboNutri({protein:r}).v.e;
       return e > 50 && e < 500;
     });
+  })());
+
+  chk('新菜：蒜蓉蚝油娃娃菜的作者和来源都对得上', (function(){
+    var r = findItem('x25');
+    return !!r && r.n === '蒜蓉蚝油娃娃菜' && r.author === '陈家胖胖青' &&
+           (r.src || '').indexOf('106871094') >= 0 &&
+           r.title === '5分钟蒜蓉蚝油娃娃菜‼️健康低脂不长胖' &&
+           (r.needs || []).indexOf('napaCabbage') >= 0 &&
+           r.cat === 'fiber' && r.vessel === 'pan';
+  })());
+
+  chk('新菜：蒜蓉蚝油娃娃菜热量估算在合理区间', (function(){
+    var r = findItem('x25');
+    if(!r) return false;
+    var e = comboNutri({protein:r}).v.e;
+    return e > 50 && e < 400;
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
