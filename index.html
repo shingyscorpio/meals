@@ -479,7 +479,8 @@ var ING = {
   cabbage:'包菜', yuChoy:'油菜', eggplant:'茄子', enoki:'金针菇', nori:'海苔', shiitakeFresh:'香菇',
   porkBelly:'五花肉', bacon:'培根', pasta:'意面',
   rice:'米饭', luncheon:'午餐肉',
-  shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜', winterMelon:'冬瓜', kingOyster:'杏鲍菇'
+  shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜', winterMelon:'冬瓜', kingOyster:'杏鲍菇',
+  porkRibs:'排骨'
 };
 
 /* ============================================================
@@ -543,7 +544,8 @@ var SHELF = {
   shrimpPaste:{g:'肉类',d:2,note:'冷藏 2 天；未开封按包装冷冻，解冻后当天用完'},
   napaCabbage:{g:'叶菜',d:10,note:'整颗冷藏两周，切开按 3 天'},
   winterMelon:{g:'果菜',d:5,note:'切块包好冷藏 3–5 天，切口发黏就扔'},
-  kingOyster:{g:'菌菇',d:5,note:'纸袋冷藏 5 天，出水发黏就扔'}
+  kingOyster:{g:'菌菇',d:5,note:'纸袋冷藏 5 天，出水发黏就扔'},
+  porkRibs:{g:'肉类',d:2,note:'冷藏 2 天，当天用不完切块冷冻'}
 };
 /* 分类不再写死。默认八类只是给的起点，你自己加、改名、删都行（存 state.groups）。
    原来那个「自定义」类废掉了——自己加的东西现在也有正经分类，
@@ -577,7 +579,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-25 23:55';
+var BUILD = '2026-12-26 22:16';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -857,6 +859,7 @@ var NUTRI = {
   pork:         [155,20.2,7.9,0.7,0,6,1.5,2.30,5,0,0.1,0.47,0.12,5,317,28,43.2],
   porkMince:    [143,20.3,6.2,1.5,0,6,1.4,2.20,5,0,0.1,0.22,0.16,5,300,20,57],
   porkBelly:    [349,13.6,30.8,2.4,0,6,1.0,1.6,6,0,0.2,0.24,0.09,3,204,12,59],
+  porkRibs:     [264,18.3,20.4,0.6,0,12,1.7,2.1,30,0,0.5,0.32,0.16,10,250,20,60],
   chickenBreast:[118,19.4,5.0,2.5,0,3,0.6,0.51,16,0,0.2,0.07,0.13,4,338,28,34.4],
   chickenThigh: [181,16.0,13.0,0,0,6,1.5,1.12,44,0,0.2,0.02,0.14,6,242,7,64.4],
   bacon:        [260,17.0,21.0,2.0,0,8,1.5,1.8,0,0,0.2,0.30,0.10,2,250,15,800],
@@ -947,7 +950,7 @@ var NUTRI = {
 var NUTRI_USE = {
   egg:50, milk:200, yogurt:100, yogurtGreek:100, cheese:20,
   tofuSoft:150, tofuFirm:120, chickpea:40,
-  beef:100, pork:100, porkMince:80, porkBelly:100, chickenBreast:120, chickenThigh:120,
+  beef:100, pork:100, porkMince:80, porkBelly:100, porkRibs:200, chickenBreast:120, chickenThigh:120,
   bacon:40, luncheon:50, ham:30, shrimp:100, shrimpPaste:120, salmon:80, tuna:80,
   spinach:150, waterSpinach:150, choySum:150, yuChoy:150, lettuce:100, chrysanthemum:150,
   cilantro:10, cabbage:150, napaCabbage:300, winterMelon:300, broccoli:150, tomato:150, cucumber:100, carrot:60,
@@ -1460,6 +1463,7 @@ var ING_ALIAS = {
   '油菜':'yuChoy','上海青':'yuChoy','小油菜':'yuChoy','青菜':'yuChoy',
   '茄子':'eggplant','矮瓜':'eggplant','金针菇':'enoki','海苔':'nori','紫菜':'nori',
   '五花肉':'porkBelly','五花':'porkBelly','带皮五花':'porkBelly','培根':'bacon',
+  '排骨':'porkRibs','肋排':'porkRibs','小排':'porkRibs','猪排':'porkRibs',
   '青红椒':'greenPepper','红椒':'greenPepper','菜椒':'greenPepper',
   '百香果':'passionFruit','燕麦':'oats','燕麦片':'oats','牛奶':'milk','全麦面包':'bread','面包':'bread',
   '馒头':'mantou','馄饨':'wonton','手抓饼':'pancake','鹰嘴豆':'chickpea','坚果':'nuts','奇亚籽':'chia',
@@ -8862,6 +8866,28 @@ if(location.search.indexOf('test') >= 0){
     var ok = ex.length === 1 && ex[0] === 'f06';
     DONE();
     return ok;
+  })());
+
+  chk('食材：排骨进了食材库，有成分也有保质期', (function(){
+    return ingName('porkRibs') === '排骨' && !!NUTRI.porkRibs &&
+           SHELF.porkRibs.g === '肉类' && SHELF.porkRibs.d === 2 &&
+           matchIng('排骨') === 'porkRibs' && matchIng('肋排') === 'porkRibs';
+  })());
+
+  chk('新菜：排骨焖饭的作者和来源都对得上', (function(){
+    var r = findItem('x26');
+    return !!r && r.n === '排骨焖饭' && r.author === '日食记' &&
+           (r.src || '').indexOf('104196008') >= 0 &&
+           r.title === '【排骨焖饭】' && r.cat === 'protein' &&
+           (r.needs || []).indexOf('porkRibs') >= 0 &&
+           (r.needs || []).indexOf('rice') >= 0;
+  })());
+
+  chk('新菜：排骨焖饭热量估算在合理区间', (function(){
+    var r = findItem('x26');
+    if(!r) return false;
+    var e = comboNutri({protein:r}).v.e;
+    return e > 600 && e < 1800;
   })());
 
   chk('营养：按人头分摊会真的摊薄', (function(){
