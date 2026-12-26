@@ -579,7 +579,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-26 22:16';
+var BUILD = '2026-12-26 22:39';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -3592,6 +3592,9 @@ function applyPick(c, ev, forced, cat){
 }
 
 function eat(){
+  /* 「再记一次」是替换这顿，不是追加一顿：先把上一次扣掉的库存还回去、旧账撤掉，
+     再按当前这顿重扣重记。换菜路径虽然已经回滚过，但没换菜直接点这里也会保证幂等 */
+  if(state.today.eaten) undoConsumed();
   var c = state.today.pick.combo;
   var need = {}, order = [];
   slotsOf(c).forEach(function(x){
@@ -8182,13 +8185,24 @@ if(location.search.indexOf('test') >= 0){
     return ok;
   })());
 
-  chk('记账：同一天记两次只留一条', (function(){
+  chk('记账：同一天记两次只留一条，且不重复扣库存', (function(){
+    var snap = function(){
+      var m = {};
+      state.inventory.forEach(function(x){ m[x.id + '@' + x.exp] = x.qty; });
+      return JSON.stringify(m);
+    };
+    var iv0 = JSON.parse(JSON.stringify(state.inventory));
     var c = {protein:findItem('p03'), fiber:findItem('f02'), carb:findItem('c11')};
     state.history.length = 0;
+    state.inventory.push({id:'chickenBreast', qty:10, exp:dstr(5), added:todayStr()});
     state.today.pick = {combo:c, ev:evaluate(c, todayStr())};
-    eat(); eat();
-    var ok = state.history.filter(function(h){ return h.date === todayStr(); }).length === 1;
+    eat();
+    var s1 = snap();
+    eat();
+    var ok = state.history.filter(function(h){ return h.date === todayStr(); }).length === 1 &&
+             snap() === s1;
     undoTodaysEat(); state.history.length = 0; state.today.pick = null;
+    state.inventory = iv0;
     return ok;
   })());
 
