@@ -1,5 +1,20 @@
 /* 交互自检：?test=1 */
 if(location.search.indexOf('test') >= 0){
+  /* 真实浏览器里表单输入框只在面板打开时才挂到 DOM，
+     自检却要往里面塞值做测试。先补齐缺失的（藏在不可见容器里，
+     不占用任何面板容器 id，真实面板渲染出来后仍优先命中真实元素） */
+  (function(){
+    var ids = ['rsTxt', 'nmName', 'nmAuthor', 'nmSrc', 'f_paste', 'f_n', 'f_author', 'f_src'];
+    var wrap = document.createElement('div');
+    if(wrap.style) wrap.style.display = 'none';
+    if(wrap.appendChild) document.body.appendChild(wrap);
+    ids.forEach(function(id){
+      if(document.getElementById(id)) return;
+      var el = document.createElement('textarea');
+      el.id = id; el.value = '';
+      if(wrap && wrap.appendChild) wrap.appendChild(el);
+    });
+  })();
   var T = [];
   function chk(name, cond, extra){ T.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? ' — ' + extra : '')); }
   function snapInv(){ var m = {}; state.inventory.forEach(function(x){ m[x.id] = x.qty; }); return m; }
