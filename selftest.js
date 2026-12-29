@@ -7,7 +7,11 @@ if(location.search.indexOf('test') >= 0){
     var ids = ['rsTxt', 'nmName', 'nmAuthor', 'nmSrc', 'f_paste', 'f_n', 'f_author', 'f_src'];
     var wrap = document.createElement('div');
     if(wrap.style) wrap.style.display = 'none';
-    if(wrap.appendChild) document.body.appendChild(wrap);
+    /* 垫片放最前面，这样后面动态 append 的同名元素会优先被 getElementById 命中 */
+    if(wrap.appendChild){
+      if(document.body.insertBefore) document.body.insertBefore(wrap, document.body.firstChild);
+      else document.body.appendChild(wrap);
+    }
     ids.forEach(function(id){
       if(document.getElementById(id)) return;
       var el = document.createElement('textarea');
@@ -1968,15 +1972,21 @@ if(location.search.indexOf('test') >= 0){
   chk('作者：带「作者：」前缀会自动去掉并限长', (function(){
     ui.draft = emptyDraft('fiber');
     ui.draft.n = 'x'; ui.draft.needs = ['spinach'];
-    var box = document.createElement('input');
-    box.id = 'f_author'; box.value = '作者：五月孤芳';
-    document.body.appendChild(box);
+    /* 直接用页面上（或前面垫片里的）那个 f_author，不再另 append 一个同 id 元素——
+       真实浏览器里两个同 id 元素会让 getElementById 命中旧的那一个 */
+    var box = document.getElementById('f_author');
+    if(!box){
+      box = document.createElement('input');
+      box.id = 'f_author';
+      document.body.appendChild(box);
+    }
+    box.value = '作者：五月孤芳';
     readForm();
     var cleaned = ui.draft.author === '五月孤芳';
     box.value = new Array(60).join('长');
     readForm();
     var cut = ui.draft.author.length === 40;
-    document.body.removeChild(box);
+    box.value = '';
     return cleaned && cut;
   })());
   chk('作者：只有作者没有链接也能显示', (function(){
