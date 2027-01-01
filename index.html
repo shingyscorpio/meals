@@ -480,7 +480,7 @@ var ING = {
   porkBelly:'五花肉', bacon:'培根', pasta:'意面',
   rice:'米饭', luncheon:'午餐肉',
   shrimp:'虾', shrimpPaste:'虾滑', napaCabbage:'白菜', winterMelon:'冬瓜', kingOyster:'杏鲍菇',
-  porkRibs:'排骨'
+  porkRibs:'排骨', taro:'芋头'
 };
 
 /* ============================================================
@@ -545,7 +545,8 @@ var SHELF = {
   napaCabbage:{g:'叶菜',d:10,note:'整颗冷藏两周，切开按 3 天'},
   winterMelon:{g:'果菜',d:5,note:'切块包好冷藏 3–5 天，切口发黏就扔'},
   kingOyster:{g:'菌菇',d:5,note:'纸袋冷藏 5 天，出水发黏就扔'},
-  porkRibs:{g:'肉类',d:2,note:'冷藏 2 天，当天用不完切块冷冻'}
+  porkRibs:{g:'肉类',d:2,note:'冷藏 2 天，当天用不完切块冷冻'},
+  taro:{g:'根茎',d:14,note:'阴凉通风避光放两周，别进冷藏（容易冻伤发硬），切开 2 天'}
 };
 /* 分类不再写死。默认八类只是给的起点，你自己加、改名、删都行（存 state.groups）。
    原来那个「自定义」类废掉了——自己加的东西现在也有正经分类，
@@ -579,7 +580,7 @@ var CATN = {protein:'蛋白', fiber:'纤维', carb:'碳水'};
    ============================================================ */
 var KEY = 'zaocan.demo.v4';
 /* 改完东西改这里，方便你核对手机上打开的是不是新版 */
-var BUILD = '2026-12-29 21:11';
+var BUILD = '2027-01-01 21:24';
 var TASTE_W = 0;   /* 口味权重：按 B 方案设 0，只记录不扣分 */
 
 /* base 只在自检里用：模拟「昨晚 23 点」「今早 3 点」这种跨零点的时刻。
@@ -903,6 +904,7 @@ var NUTRI = {
   sweetPotato:  [106,1.4,0.2,25.2,1.6,23,0.5,0.15,125,26,0,0.05,0.04,11,130,12,28.5],
   purpleSweetPotato:[100,1.3,0.2,23.5,1.8,20,0.5,0.15,110,18,0,0.05,0.04,10,150,12,25],
   yam:          [57,1.9,0.2,12.4,0.8,16,0.3,0.27,3,5,0,0.05,0.02,7,213,20,18.6],
+  taro:         [81,2.2,0.2,18.1,1.0,36,1.0,0.37,0,6,0,0.06,0.05,26,378,23,33],
   corn:         [112,4.0,1.2,22.8,2.9,3,1.1,0.90,7,16,0,0.16,0.11,12,238,32,1.1],
   pea:          [111,7.4,0.3,21.2,3.0,21,1.7,1.29,37,14,0,0.43,0.09,82,332,43,1.2],
   onion:        [40,1.1,0.2,9.0,0.9,24,0.6,0.23,3,8,0,0.03,0.03,16,147,15,4.4],
@@ -956,7 +958,7 @@ var NUTRI_USE = {
   cilantro:10, cabbage:150, napaCabbage:300, winterMelon:300, broccoli:150, tomato:150, cucumber:100, carrot:60,
   zucchini:150, greenPepper:80, eggplant:150, okra:120, pumpkin:150,
   mushroom:100, enoki:100, kingOyster:200, shiitakeFresh:80, shiitake:8, woodEar:30, nori:3,
-  potato:120, sweetPotato:150, purpleSweetPotato:150, yam:100, corn:100, pea:80, onion:80,
+  potato:120, sweetPotato:150, purpleSweetPotato:150, yam:100, taro:200, corn:100, pea:80, onion:80,
   rice:150, mixedGrain:80, oats:40, bread:60, bagel:80, wrap:70, mantou:80,
   pasta:80, soba:80, quinoa:60, wonton:150, pancake:100,
   fruit:100, apple:150, banana:100, blueberry:80, avocado:80, passionFruit:40,
@@ -1458,6 +1460,7 @@ var ING_ALIAS = {
   '包菜':'cabbage','卷心菜':'cabbage','圆白菜':'cabbage','洋白菜':'cabbage','甘蓝':'cabbage',
   '白菜':'napaCabbage','大白菜':'napaCabbage','娃娃菜':'napaCabbage',
   '冬瓜':'winterMelon','杏鲍菇':'kingOyster',
+  '芋头':'taro','荔浦芋头':'taro','香芋':'taro','芋艿':'taro',
   '虾':'shrimp','鲜虾':'shrimp','大虾':'shrimp','虾仁':'shrimp','海虾':'shrimp','基围虾':'shrimp','黑虎虾':'shrimp',
   '虾滑':'shrimpPaste',
   '油菜':'yuChoy','上海青':'yuChoy','小油菜':'yuChoy','青菜':'yuChoy',
