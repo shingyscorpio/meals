@@ -2808,6 +2808,29 @@ if(location.search.indexOf('test') >= 0){
     return e > 600 && e < 1800;
   })());
 
+  chk('新食材：芋头进食材/库存/营养库，别名能认出来', (function(){
+    return ingName('taro') === '芋头' && !!NUTRI.taro &&
+           SHELF.taro.g === '根茎' && SHELF.taro.d === 14 &&
+           matchIng('芋头') === 'taro' && matchIng('荔浦芋头') === 'taro' &&
+           matchIng('香芋') === 'taro' && NUTRI_USE.taro === 200;
+  })());
+
+  chk('新菜：荔浦芋头蒸排骨的作者和来源都对得上', (function(){
+    var r = findItem('x27');
+    return !!r && r.n === '荔浦芋头蒸排骨' && r.author === '晴天sunny72' &&
+           (r.src || '').indexOf('103465145') >= 0 &&
+           r.title === '荔浦芋头蒸排骨' && r.cat === 'protein' &&
+           (r.needs || []).indexOf('porkRibs') >= 0 &&
+           (r.needs || []).indexOf('taro') >= 0;
+  })());
+
+  chk('新菜：荔浦芋头蒸排骨热量估算在合理区间', (function(){
+    var r = findItem('x27');
+    if(!r) return false;
+    var e = comboNutri({protein:r}).v.e;
+    return e > 500 && e < 1500;
+  })());
+
   chk('营养：按人头分摊会真的摊薄', (function(){
     state.nutriMouths = 1; var a = nuPer({p:30}).p;
     state.nutriMouths = 2; var b = nuPer({p:30}).p;
